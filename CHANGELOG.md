@@ -36,8 +36,15 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 - D011: Zwei Betriebsmodi (A: Kontrollmodus, B: Automatik)
 - D012: Duplikaterkennung (Multi-Layer)
 
+### Hinzugefügt (Fortsetzung)
+- 4 Referenz-Clips heruntergeladen (yt-dlp) und lokal analysiert
+- Whisper-Transkription (deutsch, `base`-Modell) für alle 4 Clips
+- Kontaktbögen (ffmpeg 3×3-Grid) zur visuellen Analyse
+- `referenzen/STILANALYSE.md`: Stil-Prinzipien (Hook, Wort-für-Wort-Text, Kontrast, Safe Zone, Tempo)
+- `referenzen/README.md`: Quellen und Nutzungsregeln
+
 ### Geändert
-- Keine (Phase 0, nur Analyse)
+- `.gitignore`: Medien und Analyse-Dateien korrekt ausgeschlossen (negative Muster entfernt)
 
 ### Behoben
 - Keine (Phase 0, nur Analyse)

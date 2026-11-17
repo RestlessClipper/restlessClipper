@@ -15,7 +15,7 @@ venv/
 node_modules/
 dist/
 
-# Media / temp
+# Media / temp (global, keine Ausnahmen nötig – Text/MD werden nicht betroffen)
 *.mp4
 *.wav
 *.mp3
@@ -23,11 +23,7 @@ dist/
 *.png
 *.jpg
 referenzen/raw/
-referenzen/analysis/kontaktbogen_*.png
-referenzen/analysis/audio_*.m4a
-referenzen/analysis/meta_*.json
-!referenzen/STILANALYSE.md
-!referenzen/README.md
+referenzen/analysis/
 
 # Logs
 *.log

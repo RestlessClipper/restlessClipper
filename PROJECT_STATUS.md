@@ -1,7 +1,7 @@
 # Projektstatus – GTA Clipping Platform
 
 **Stand:** 2026-11-17  
-**Phase:** 0 – Machbarkeitsanalyse (abgeschlossen)
+**Phase:** 0 – Machbarkeitsanalyse (abgeschlossen, committed: `f5a24cf`)
 
 ## Fertige Funktionen
 
@@ -18,6 +18,8 @@
 - [x] Entscheidungsmatrix erstellt (Direkt integrieren / Module / Referenz / Nicht verwenden)
 - [x] Entwicklungsplan erstellt (Phasen 0-9)
 - [x] Benötigte Zugangsdaten dokumentiert
+- [x] 4 Referenz-Clips geladen (3× YouTube/TikTok, 1× TikTok GTA-V) und analysiert
+- [x] Whisper-Transkription (deutsch) + Kontaktbögen + Stilanalyse (`referenzen/STILANALYSE.md`)
 
 ## Offene Aufgaben
 
