@@ -1,0 +1,49 @@
+# Changelog – GTA Clipping Platform
+
+Alle relevanten Änderungen werden in dieser Datei dokumentiert.
+
+## [0.1.0] – 2026-11-17 – Phase 0: Machbarkeitsanalyse
+
+### Hinzugefügt
+- `docs/PHASE0_FEASIBILITY.md`: Machbarkeitsbericht mit Kernfragen
+- `ARCHITECTURE.md`: Vollständige Cloud-Architektur (GitHub, Cloudflare, Supabase, OpenRouter, Zernio)
+- `ROADMAP.md`: 10-Phasen-Plan (Phase 0-9)
+- `DECISIONS.md`: 12 Architekturentscheidungen (D001-D012)
+- `COSTS_AND_LIMITS.md`: Kostenübersicht aller Dienste mit Limits und Kostenfallen
+- `TEST_REPORT.md`: Testergebnisse Phase 0 (10/10 bestanden)
+- `PROJECT_STATUS.md`: Aktueller Projektstatus
+
+### Recherche
+- OpenRouter kostenlose Modelle identifiziert
+- Zernio API dokumentiert (Media Upload, Posts, TikTok Settings)
+- GitHub Actions Limits geprüft (2000 Min/Monat, 6h/Job)
+- Cloudflare Limits geprüft (Workers, D1, R2, Pages)
+- Supabase Limits geprüft (500 MB, 7d Inaktivität)
+- Twitch API dokumentiert (Helix, EventSub, Rate-Limits)
+- Open-Source-Referenzen analysiert (PeakCut, SharkyClips, Auto Video Editor, Stream Clipper, auto-editor)
+
+### Entscheidungen
+- D001: Cloud-Anbieter (GitHub + Cloudflare + Supabase + OpenRouter + Zernio)
+- D002: Videoverarbeitung in GitHub Actions
+- D003: Chat-Erfassung via EventSub
+- D004: Datenhaltung: D1 + Supabase
+- D005: KI-Modelle: OpenRouter kostenlos
+- D006: Zernio als einziger Publisher
+- D007: Rechte- und Berechtigungssystem
+- D008: Open-Source-Referenzen (nur Referenz, keine Integration)
+- D009: Videozugriff nur autorisiert
+- D010: Kostenkontrolle und Pausierung
+- D011: Zwei Betriebsmodi (A: Kontrollmodus, B: Automatik)
+- D012: Duplikaterkennung (Multi-Layer)
+
+### Geändert
+- Keine (Phase 0, nur Analyse)
+
+### Behoben
+- Keine (Phase 0, nur Analyse)
+
+---
+
+## [Unreleased] – Phase 1: Projektgrundlage
+
+*(Geplant: Repository, Struktur, Konfiguration, Secrets, DB, Deployment, Dashboard, Auth, Logging)*

@@ -1,0 +1,38 @@
+# Secrets / env
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+
+# Media / temp
+*.mp4
+*.wav
+*.mp3
+*.srt
+*.png
+*.jpg
+referenzen/raw/
+referenzen/analysis/kontaktbogen_*.png
+referenzen/analysis/audio_*.m4a
+referenzen/analysis/meta_*.json
+!referenzen/STILANALYSE.md
+!referenzen/README.md
+
+# Logs
+*.log
+.debug/
+
+# OS
+Thumbs.db
+.DS_Store
