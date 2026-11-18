@@ -1,7 +1,7 @@
 # Projektstatus – GTA Clipping Platform
 
-**Stand:** 2026-11-17  
-**Phase:** 0 – Machbarkeitsanalyse (abgeschlossen, committed: `f5a24cf`)
+**Stand:** 2026-11-18  
+**Phase:** 1 – Projektgrundlage (in Arbeit)
 
 ## Fertige Funktionen
 
@@ -20,11 +20,20 @@
 - [x] Benötigte Zugangsdaten dokumentiert
 - [x] 4 Referenz-Clips geladen (3× YouTube/TikTok, 1× TikTok GTA-V) und analysiert
 - [x] Whisper-Transkription (deutsch) + Kontaktbögen + Stilanalyse (`referenzen/STILANALYSE.md`)
+- [x] Projektstruktur: `worker/`, `dashboard/`, `config/`, `db/`, `docs/`, `tests/`
+- [x] Konfiguration (`config/defaults.json`, `config/streamers.example.json`, `.env.example`)
+- [x] D1-Schema (19 Tabellen) + Seed (5 Start-Streamer als Kandidaten)
+- [x] Worker-API (12 Endpunkte) mit Rechte-Prüfung, Duplikatschutz, Kostenkontrolle
+- [x] Hype-Scoring (Chat-Metriken, Spam-Erkennung, Virality-Score)
+- [x] Dashboard-Grundgerüst (6 Bereiche, dunkel, responsive)
+- [x] CI-Workflows (Tests, Lint, Cost-Guard)
+- [x] Installations- und Bedienungsanleitung (`docs/INSTALL.md`)
 
 ## Offene Aufgaben
 
-- [ ] Nutzerbestätigung für Entscheidungspunkte (Zernio-Tarif, Workers CPU, Supabase Aktivierung)
-- [ ] Phase 1: Projektgrundlage (Repository, Struktur, Konfiguration, Secrets, DB, Deployment, Dashboard, Auth, Logging)
+- [ ] Tests ausführen und Phase 1 abhaken
+- [ ] Nutzer: Repository anlegen, Secrets eintragen, Deploy freigeben
+- [ ] Phase 2: Streamer-Monitoring (Twitch-Helix, EventSub, Chat-Erfassung)
 
 ## Bekannte Fehler
 

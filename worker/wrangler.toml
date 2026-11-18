@@ -1,0 +1,24 @@
+name = "gta-clipping-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ENVIRONMENT = "production"
+PUBLIC_APP_NAME = "GTA Clipping"
+SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gta-clipping"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "gta-clipping-media"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Secrets per `wrangler secret put`:
+#   TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, TWITCH_EVENTSUB_SECRET,
+#   SUPABASE_JWT_SECRET, ZERNIO_API_KEY, OPENROUTER_API_KEY

@@ -1,0 +1,84 @@
+{
+  "_comment": "Zentrale Konfiguration. Wird in D1-Tabelle 'settings' gespiegelt und im Dashboard editierbar. Keine Secrets hier.",
+  "version": 1,
+  "scoring": {
+    "hype": {
+      "weights": {
+        "chat_activity": 30,
+        "distinct_reactions": 20,
+        "language_content": 20,
+        "audio_events": 15,
+        "visual_events": 15
+      },
+      "min_score_for_clip": 45,
+      "spam_penalty_max": 25
+    },
+    "virality": {
+      "weights": {
+        "humor": 20,
+        "surprise": 15,
+        "emotion": 15,
+        "tension": 10,
+        "context_free_understanding": 15,
+        "first_three_seconds": 15,
+        "audio_video_quality": 10
+      },
+      "min_score_for_publish": 60
+    }
+  },
+  "clip": {
+    "min_seconds": 8,
+    "target_seconds": 22,
+    "max_seconds": 45,
+    "pre_roll_seconds": 5,
+    "post_roll_seconds": 5,
+    "resolution": { "width": 1080, "height": 1920 },
+    "fps": 30,
+    "video_codec": "libx264",
+    "audio_codec": "aac",
+    "audio_bitrate": "192k"
+  },
+  "subtitles": {
+    "style": "word_pop",
+    "max_words_per_card": 3,
+    "max_chars_per_line": 22,
+    "fonts": ["Montserrat ExtraBold", "Inter Black"],
+    "safe_zone": { "bottom_pct": 20, "right_pct": 15, "top_pct": 8 }
+  },
+  "hooks": {
+    "first_card_max_ms": 1500,
+    "banned_openings": ["logo intro", "hallo zusammen", "in diesem video"]
+  },
+  "rights": {
+    "require_permission_for_processing": true,
+    "require_permission_for_publishing": true,
+    "public_stream_is_consent": false
+  },
+  "publishing": {
+    "mode": "A",
+    "post_mode": "draft",
+    "max_posts_per_24h": 15,
+    "idempotency_prefix": "gtaclip",
+    "tiktok_defaults": {
+      "allow_comment": true,
+      "allow_duet": false,
+      "allow_stitch": false
+    }
+  },
+  "retention_days": {
+    "raw_video": 1,
+    "clip_media": 3,
+    "chat_messages": 14,
+    "detected_events": 90,
+    "published_clips": 365
+  },
+  "cost_limits": {
+    "github_minutes_per_month": 2000,
+    "warn_at_pct": 75,
+    "pause_at_pct": 95,
+    "workers_requests_per_day": 100000,
+    "d1_rows_write_per_day": 100000,
+    "zernio_posts_per_24h": 15,
+    "openrouter_requests_per_min": 30
+  }
+}

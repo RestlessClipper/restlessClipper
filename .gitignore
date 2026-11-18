@@ -14,6 +14,8 @@ venv/
 # Node
 node_modules/
 dist/
+worker/node_modules/
+.wrangler/
 
 # Media / temp (global, keine Ausnahmen nötig – Text/MD werden nicht betroffen)
 *.mp4

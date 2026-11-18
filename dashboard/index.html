@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA Clipping – Dashboard</title>
+<style>
+:root { --bg:#0f1115; --panel:#1a1d24; --accent:#4f8ef7; --text:#e7e9ee; --muted:#8b90a0; --danger:#e5484d; --ok:#46a758; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); }
+header { padding:14px 20px; background:var(--panel); border-bottom:1px solid #2a2e37; display:flex; justify-content:space-between; align-items:center; }
+nav { display:flex; gap:6px; flex-wrap:wrap; }
+nav a { color:var(--muted); text-decoration:none; padding:8px 12px; border-radius:6px; font-size:14px; }
+nav a.active, nav a:hover { background:#232833; color:var(--text); }
+main { padding:20px; max-width:1200px; margin:0 auto; }
+.card { background:var(--panel); border:1px solid #2a2e37; border-radius:10px; padding:16px; margin-bottom:16px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+.stat { background:#232833; border-radius:8px; padding:14px; }
+.stat b { font-size:24px; display:block; }
+.stat span { color:var(--muted); font-size:13px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th,td { text-align:left; padding:8px; border-bottom:1px solid #2a2e37; }
+th { color:var(--muted); font-weight:500; }
+.badge { padding:2px 8px; border-radius:99px; font-size:11px; }
+.badge.ok { background:#1e3a2b; color:#7ee2a0; }
+.badge.warn { background:#3a2e1e; color:#f0c674; }
+.badge.err { background:#3a1e1e; color:#f08a8a; }
+button { background:var(--accent); color:#fff; border:0; padding:8px 14px; border-radius:6px; cursor:pointer; }
+button.sec { background:#232833; }
+@media (max-width:720px) { nav { gap:2px; } nav a { padding:6px 8px; font-size:12px; } }
+</style>
+</head>
+<body>
+<header>
+  <div><b>GTA Clipping</b> <span style="color:var(--muted)">– Dashboard</span></div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span id="mode" class="badge warn">Modus A</span>
+    <button class="sec" onclick="alert('Login in Phase 1 mit Supabase Auth')">Login</button>
+  </div>
+</header>
+<nav>
+  <a href="#live" class="active">Live-Monitoring</a>
+  <a href="#clips">Clips</a>
+  <a href="#streamer">Streamer</a>
+  <a href="#perf">Performance</a>
+  <a href="#settings">Einstellungen</a>
+  <a href="#kosten">Kosten & Ressourcen</a>
+</nav>
+<main>
+  <section id="live" class="card">
+    <h3>Live-Monitoring</h3>
+    <div class="grid" id="live-grid"><div class="stat"><b>–</b><span>Wird geladen …</span></div></div>
+    <p style="color:var(--muted);font-size:13px">Streamer-Status, GTA-Erkennung, Hype-Momente (Phase 2 füllt Daten).</p>
+  </section>
+  <section id="clips" class="card">
+    <h3>Clip-Verwaltung</h3>
+    <table><thead><tr><th>Streamer</th><th>Ereignis</th><th>Hype</th><th>Viralität</th><th>Länge</th><th>Status</th></tr></thead>
+    <tbody id="clips-body"><tr><td colspan="6" style="color:var(--muted)">Keine Clips (Phase 4).</td></tr></tbody></table>
+  </section>
+  <section id="streamer" class="card">
+    <h3>Streamer-Verwaltung</h3>
+    <table><thead><tr><th>Name</th><th>Plattform</th><th>Priorität</th><th>Rechte</th><th>Monitoring</th></tr></thead>
+    <tbody id="streamer-body"><tr><td colspan="5" style="color:var(--muted)">Wird geladen …</td></tr></tbody></table>
+  </section>
+  <section id="perf" class="card">
+    <h3>Performance</h3>
+    <p style="color:var(--muted);font-size:13px">Views, Likes, Kommentare, Shares (Phase 8).</p>
+  </section>
+  <section id="settings" class="card">
+    <h3>Einstellungen</h3>
+    <p style="color:var(--muted);font-size:13px">Scoring-Gewichtung, Clip-Länge, Untertitel, Zernio-Verbindung, Automatisierungsmodus (Phase 1–7).</p>
+  </section>
+  <section id="kosten" class="card">
+    <h3>Kosten & Ressourcen</h3>
+    <div class="grid" id="cost-grid"><div class="stat"><b>–</b><span>Wird geladen …</span></div></div>
+    <p style="color:var(--muted);font-size:13px">Keine stillschweigende kostenpflichtige Nutzung. Bei Limitüberschreitung: Pausierung + Warnung.</p>
+  </section>
+</main>
+<script>
+const API = (window.location.protocol === 'file:' ? 'http://localhost:8787' : '') + '/api';
+async function load() {
+  try {
+    const [s, st, clips] = await Promise.all([
+      fetch(API + '/stats').then(r => r.json()),
+      fetch(API + '/streamers').then(r => r.json()),
+      fetch(API + '/clips').then(r => r.json()),
+    ]);
+    document.querySelector('#live-grid').innerHTML = Object.entries(s).slice(0,4).map(([k,v]) =>
+      `<div class="stat"><b>${Array.isArray(v) ? v.length : '–'}</b><span>${k}</span></div>`).join('');
+    document.querySelector('#streamer-body').innerHTML = (st.streamers || []).map(x =>
+      `<tr><td>${x.display_name}</td><td>${x.platform_id}</td><td>${x.priority}</td><td><span class="badge ${x.rights_status === 'unchecked' ? 'warn' : 'ok'}">${x.rights_status}</span></td><td>${x.monitoring_enabled ? 'an' : 'aus'}</td></tr>`).join('') || '<tr><td colspan="5">Keine Streamer</td></tr>';
+    document.querySelector('#clips-body').innerHTML = (clips.clips || []).map(c =>
+      `<tr><td>${c.streamer_id}</td><td>–</td><td>–</td><td>–</td><td>${c.duration_seconds || '–'}s</td><td><span class="badge ${c.status === 'published' ? 'ok' : c.status === 'candidate' ? 'warn' : 'err'}">${c.status}</span></td></tr>`).join('') || '<tr><td colspan="6">Keine Clips</td></tr>';
+    const costs = s.costs || [];
+    document.querySelector('#cost-grid').innerHTML = costs.map(c =>
+      `<div class="stat"><b>${c.pct ?? '–'}%</b><span>${c.service} · ${c.metric}<br>${c.used}${c.limit ? ' / ' + c.limit : ''}</span></div>`).join('') || '<div class="stat"><b>0%</b><span>Keine Kontingente überschritten</span></div>';
+  } catch (e) {
+    console.error(e);
+  }
+}
+load();
+</script>
+</body>
+</html>

@@ -16,15 +16,17 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [x] Referenz-Clips analysiert (4 Clips, deutsch, Stil-Prinzipien): `referenzen/STILANALYSE.md`
 
 ## Phase 1 – Projektgrundlage
-- [ ] GitHub Repository anlegen (privat)
-- [ ] Projektstruktur finalisieren (`src/`, `config/`, `scripts/`, `tests/`, `docs/`)
-- [ ] Konfigurations-Schema (`config/`): Twitch, Supabase, D1, R2, OpenRouter, Zernio, Scoring-Gewichtungen
-- [ ] Secrets-Konzept (GitHub Secrets, Umgebungsvariablen, `.env.example`)
-- [ ] Datenbank-Schema (D1 + Supabase): Users, Streamers, Platforms, Sessions, ChatMessages, DetectedEvents, HypeScores, ClipCandidates, Clips, Subtitles, Captions, Permissions, PublishingJobs, ZernioPosts, PerformanceMetrics, ProcessingJobs, ErrorLogs, Settings, ResourceUsage
-- [ ] Cloud-Deployment-Grundgerüst (Cloudflare Pages, Workers, GitHub Actions Workflow-Skeleton)
-- [ ] Dashboard-Grundgerüst (Cloudflare Pages, dunkel, responsive, 6 Bereiche als Skelett)
-- [ ] Anmeldung (Supabase Auth, JWT)
-- [ ] Logging-Konzept (GitHub Actions Logs, Workers Logs, Error-Tabelle)
+- [x] GitHub Repository anlegen (privat) – lokal initialisiert, Push folgt mit Nutzer-Repo
+- [x] Projektstruktur finalisieren (`worker/`, `dashboard/`, `config/`, `db/`, `docs/`, `tests/`)
+- [x] Konfigurations-Schema (`config/defaults.json`): Twitch, Supabase, D1, R2, OpenRouter, Zernio, Scoring-Gewichtungen
+- [x] Secrets-Konzept (GitHub Secrets, Umgebungsvariablen, `.env.example`, `wrangler secret put`)
+- [x] Datenbank-Schema (D1): Users, Streamers, Platforms, Sessions, ChatMessages, DetectedEvents, EventScores, Clips, ClipSubtitles, ClipCaptions, Permissions, PublishingJobs, ZernioPosts, PerformanceMetrics, ProcessingJobs, ErrorLogs, Settings, ResourceUsage, ProcessedWindows
+- [x] Cloud-Deployment-Grundgerüst (Cloudflare Pages, Workers, GitHub Actions Workflow-Skeleton)
+- [x] Dashboard-Grundgerüst (Cloudflare Pages, dunkel, responsive, 6 Bereiche als Skelett)
+- [x] Anmeldung (Supabase Auth, JWT) – Skelett in `worker/src/index.js` (`requireAuth`)
+- [x] Logging-Konzept (GitHub Actions Logs, Workers Logs, Error-Tabelle)
+- [ ] Tests ausführen und Phase 1 abhaken
+- [ ] Nutzer: Repository anlegen, Secrets eintragen, Deploy freigeben
 
 ## Phase 2 – Streamer-Monitoring
 - [ ] Twitch-Anbindung (Helix API, OAuth, App-Access-Token)

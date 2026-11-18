@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+
+  lint-sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prüfe Schema-Datei existiert
+        run: test -f db/d1_schema.sql && echo "schema ok"
+
+  cost-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prüfe dass keine Secrets im Code liegen
+        run: |
+          if grep -rE "(BEGIN.*PRIVATE KEY|api_key\s*=\s*['\"][A-Za-z0-9]{20,})" --include="*.js" --include="*.json" --include="*.sql" .; then
+            echo "::error::Secret im Code gefunden!"
+            exit 1
+          fi
+          echo "keine Secrets im Code"

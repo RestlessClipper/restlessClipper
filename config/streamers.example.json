@@ -1,0 +1,42 @@
+[
+  {
+    "slug": "trymacs",
+    "display_name": "Trymacs",
+    "platform": "twitch",
+    "priority": 1,
+    "monitoring_enabled": true,
+    "rights_status": "unchecked"
+  },
+  {
+    "slug": "papaplatte",
+    "display_name": "Papaplatte",
+    "platform": "twitch",
+    "priority": 2,
+    "monitoring_enabled": true,
+    "rights_status": "unchecked"
+  },
+  {
+    "slug": "eliasn97",
+    "display_name": "EliasN97",
+    "platform": "twitch",
+    "priority": 3,
+    "monitoring_enabled": true,
+    "rights_status": "unchecked"
+  },
+  {
+    "slug": "xrohat",
+    "display_name": "Rohat (xRohat)",
+    "platform": "twitch",
+    "priority": 4,
+    "monitoring_enabled": true,
+    "rights_status": "unchecked"
+  },
+  {
+    "slug": "montanablack",
+    "display_name": "MontanaBlack",
+    "platform": "twitch",
+    "priority": 5,
+    "monitoring_enabled": true,
+    "rights_status": "unchecked"
+  }
+]

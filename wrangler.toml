@@ -1,0 +1,42 @@
+name = "gta-clipping-platform"
+main = "worker/src/index.js"
+compatibility_date = "2026-11-01"
+
+# ---------------------------------------------------------------------------
+# Nicht-secret Variablen (Secrets kommen per `wrangler secret put` bzw. GitHub)
+# ---------------------------------------------------------------------------
+[vars]
+ENVIRONMENT = "production"
+PUBLIC_APP_NAME = "GTA Clipping"
+# Supabase-Projekt-URL (nicht geheim)
+SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
+
+# ---------------------------------------------------------------------------
+# D1-Datenbank (Metadaten, Events, Clips, Jobs)
+# ---------------------------------------------------------------------------
+[[d1_databases]]
+binding = "DB"
+database_name = "gta-clipping"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# ---------------------------------------------------------------------------
+# R2-Bucket (temporäre Videoverarbeitung)
+# ---------------------------------------------------------------------------
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "gta-clipping-media"
+
+# ---------------------------------------------------------------------------
+# Cron: Streamer-Status alle 5 Minuten prüfen
+# ---------------------------------------------------------------------------
+[triggers]
+crons = ["*/5 * * * *"]
+
+# ---------------------------------------------------------------------------
+# Secrets (NICHT hier eintragen – nur dokumentiert):
+#   wrangler secret put TWITCH_CLIENT_ID
+#   wrangler secret put TWITCH_CLIENT_SECRET
+#   wrangler secret put SUPABASE_JWT_SECRET
+#   wrangler secret put ZERNIO_API_KEY
+#   wrangler secret put OPENROUTER_API_KEY
+# ---------------------------------------------------------------------------

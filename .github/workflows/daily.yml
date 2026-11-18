@@ -1,0 +1,24 @@
+name: Daily Pipeline (Skeleton)
+
+# Täglicher Lauf um 19:00 Europe/Berlin.
+# In Phase 2–9 werden hier die echten Schritte eingefügt:
+#   1. Streamer-Status prüfen (Twitch Helix)
+#   2. Chat-Daten sammeln
+#   3. Hype-Erkennung
+#   4. Clip-Verarbeitung (nur autorisierte Quellen)
+#   5. Qualitätskontrolle
+#   6. Publish über Zernio (Modus A: Draft, Modus B: Auto)
+#   7. Status in D1 aktualisieren
+
+on:
+  schedule:
+    - cron: '0 18 * * *'   # 18:00 UTC = 19:00 Europe/Berlin (CET; im Sommer 17:00 UTC für MESZ – siehe docs/ZEITZONEN.md)
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Meldung
+        run: echo "Phase 2–9 füllen diesen Workflow mit Leben."

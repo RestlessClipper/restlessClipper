@@ -53,4 +53,21 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ## [Unreleased] – Phase 1: Projektgrundlage
 
-*(Geplant: Repository, Struktur, Konfiguration, Secrets, DB, Deployment, Dashboard, Auth, Logging)*
+### Hinzugefügt
+- `worker/`: Cloudflare Worker API (12 Endpunkte), Libs für DB, Rechte, Kosten, Hype-Scoring, Dedupe
+- `dashboard/`: Grundgerüst (6 Bereiche, dunkel, responsive)
+- `config/defaults.json`: Scoring-Gewichtungen, Clip-Parameter, Safe Zone, Retention, Cost-Limits
+- `config/streamers.example.json`: 5 Start-Streamer als Kandidaten
+- `db/d1_schema.sql`: 19 Tabellen (Users, Streamers, Platforms, Sessions, Chat, Events, Scores, Clips, Subtitles, Captions, Permissions, PublishingJobs, ZernioPosts, PerformanceMetrics, ProcessingJobs, ErrorLogs, Settings, ResourceUsage, ProcessedWindows)
+- `db/d1_seed.sql`: Seed für 5 Streamer + Rechte-Status `unchecked`
+- `.github/workflows/ci.yml`: Tests, Lint, Cost-Guard (keine Secrets im Code)
+- `.github/workflows/daily.yml`: Skeleton für tägliche Pipeline (Cron 18:00 UTC = 19:00 Berlin)
+- `.github/workflows/test.yml`: Unit-Tests bei Push/PR
+- `docs/INSTALL.md`: Installations- und Bedienungsanleitung
+- `docs/ZEITZONEN.md`: Zeitzonen-Hinweise (Cron, Umstellung)
+- `worker/src/lib/*.test.js`: Unit-Tests für DB, Hype, Dedupe, Rights, Costs
+- `package.json`, `wrangler.toml`, `.env.example`: Konfiguration
+
+### Geändert
+- `PLAN.md`: Phase 1 weitgehend abgehakt
+- `PROJECT_STATUS.md`: Status auf Phase 1 aktualisiert
