@@ -39,11 +39,15 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [x] Duplikatschutz & Rechte-Prüfung bereits in Phase 1 implementiert
 
 ## Phase 3 – Hype-Erkennung
-- [ ] Chat-Analyse (Metriken: Nachrichten/Sek, unique User, Emotes, Keywords)
-- [ ] Spam-Erkennung (identische Nachrichten, Bot-Muster, Emote-Spam)
-- [ ] Hype-Scoring (0–100, Gewichtung: Chat 30 %, Reaktionen 20 %, Sprache 20 %, Audio 15 %, Visuell 15 %)
-- [ ] Ereigniserkennung (Hype-Momente mit Zeitstempel)
-- [ ] Synchronisierung (Chat ↔ Video, Verzögerung, Puffer)
+- [x] Chat-Analyse (Metriken: Nachrichten/Sek, unique User, Emotes, Keywords)
+- [x] Spam-Erkennung (Wiederholungen, follow-for-follow, zu kurze Nachrichten, >50% Spam-Anteil blockiert Hype)
+- [x] Hype-Scoring (0–100, Gewichtung: Chat 30 %, Reaktionen 20 %, Sprache 20 %, Audio 15 %, Visuell 15 %)
+- [x] Einzelne Keywords entscheiden NICHT allein (Konfidenz dämpft bei <20 Nachrichten im Fenster)
+- [x] Ereigniserkennung (Hype-Momente mit Zeitstempel, peak_ts, Event-Typ aus Keywords)
+- [x] Rechte-Prüfung vor Event-Anlage (Processing erlaubt?)
+- [x] Duplikatschutz (Zeitfenster-Überlappung)
+- [x] `/api/hype-detect` Endpunkt (GET) + Cron-Integration
+- [ ] Synchronisierung Chat ↔ Video (Phase 4)
 
 ## Phase 4 – Videoverarbeitung
 - [ ] Autorisierte Videoquellen (Streamer-Dateien, freigegebene VODs)

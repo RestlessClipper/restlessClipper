@@ -62,7 +62,12 @@ function safeJson(s, fallback) {
 export function hypeScore(metrics, weights, audioScore = 0, visualScore = 0) {
   const w = weights || { chat_activity: 30, distinct_reactions: 20, language_content: 20, audio_events: 15, visual_events: 15 };
 
-  // Chat-Aktivität: Nachrichten/Sek gegen Referenz (10 Msg/Sek = 100)
+  // Mindestmenge an Nachrichten, damit ein einzelner Ausruf nicht als Hype gilt.
+  // Konfidenz wächst von 0 (keine Msg) bis 1 (>= 20 Msg im Fenster).
+  const MIN_CONFIDENCE_MESSAGES = 20;
+  const confidence = Math.min(1, (metrics.messages || 0) / MIN_CONFIDENCE_MESSAGES);
+
+  // Chat-Aktivität: Nachrichten im Fenster gegen Referenz (600 Msg/60s = 100)
   const chatActivity = Math.min(100, (metrics.messages / 60 / 10) * 100);
   // Unterschiedliche Reaktionen: unique User gegen Referenz (50 = 100)
   const distinct = Math.min(100, (metrics.distinctUsers / 50) * 100);
@@ -76,7 +81,8 @@ export function hypeScore(metrics, weights, audioScore = 0, visualScore = 0) {
     (audioScore || 0) * (w.audio_events / 100) +
     (visualScore || 0) * (w.visual_events / 100);
 
-  return Math.max(0, Math.min(100, Math.round(raw)));
+  // Konfidenz dämpft Score bei zu wenigen Nachrichten.
+  return Math.max(0, Math.min(100, Math.round(raw * confidence)));
 }
 
 /**

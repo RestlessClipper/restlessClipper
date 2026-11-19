@@ -171,6 +171,102 @@ async function ingestChat(env, body) {
 }
 
 // ---------------------------------------------------------------------------
+// Hype-Erkennung (Phase 3): Chat-Metriken über ein Zeitfenster berechnen,
+// Spam herausfiltern, Hype-Score 0–100 vergeben, Event anlegen.
+// ---------------------------------------------------------------------------
+async function detectHype(env) {
+  // Alle offenen GTA-Sessions
+  const { results: sessions } = await all(env,
+    `SELECT s.id, s.streamer_id, s.started_at, s.game_name
+       FROM stream_sessions s
+      WHERE s.ended_at IS NULL AND s.is_gta = 1`
+  );
+  if (!sessions.length) return { detected: 0, reason: 'no_live_gta_sessions' };
+
+  const settings = await getSetting(env, 'scoring.hype', null) || {};
+  const weights = settings.weights || { chat_activity: 30, distinct_reactions: 20, language_content: 20, audio_events: 15, visual_events: 15 };
+  const minScore = settings.min_score_for_clip ?? 45;
+  const windowSeconds = 60; // 60-Sekunden-Fenster
+
+  const detected = [];
+  const now = Date.now();
+
+  for (const session of sessions) {
+    // Letztes Fenster: [now - window, now]
+    const winStart = new Date(now - windowSeconds * 1000).toISOString();
+    const { results: msgs } = await all(env,
+      `SELECT ts, user_id, user_name, message, emotes, badges, msg_type
+         FROM chat_messages
+        WHERE session_id = ? AND ts >= ?
+        ORDER BY ts ASC`,
+      [session.id, winStart]
+    );
+    if (!msgs.length) continue;
+
+    const metrics = chatMetrics(msgs);
+    if (metrics.messages < 5) continue; // Rauschen unter 5 Nachrichten ignorieren
+
+    const score = hypeScore(metrics, weights);
+    if (score < minScore) continue;
+
+    // Spam-Anteil zu hoch? → nicht als Hype werten
+    if (metrics.spamRemoved > metrics.messages * 0.5) continue;
+
+    // Peak-Zeitpunkt = Zeitpunkt der Nachricht mit höchster Keyword-Dichte
+    let peakTs = msgs[0].ts;
+    let bestKw = -1;
+    for (const m of msgs) {
+      const kw = countHypeKeywords(m.message);
+      if (kw > bestKw) { bestKw = kw; peakTs = m.ts; }
+    }
+
+    // Event-Typ aus Keywords ableiten (regelbasiert, keine erfundenen Zahlen)
+    const allText = msgs.map((m) => m.message.toLowerCase()).join(' ');
+    let eventType = 'chat_spike';
+    if (/lmao|haha|lol|lach/.test(allText)) eventType = 'funny_moment';
+    else if (/wtf|oh nein|warum|was ist|überraschung/.test(allText)) eventType = 'surprise';
+    else if (/kill|gestorben|dead|rage/.test(allText)) eventType = 'death';
+    else if (/klug|smart|nice|pro|play/.test(allText)) eventType = 'good_play';
+    else if (/krass|mega|hammer|wahnsinn|geil/.test(allText)) eventType = 'hype';
+
+    const startTs = msgs[0].ts;
+    const endTs = msgs[msgs.length - 1].ts;
+
+    // Rechte prüfen (Processing)
+    const rights = await checkRight(env, session.streamer_id, 'process');
+    if (!rights.allowed) {
+      await log(env, 'warn', 'hype', `Processing nicht erlaubt für ${session.streamer_id} (${rights.reason})`);
+      continue;
+    }
+
+    // Duplikat prüfen
+    const dup = await isDuplicateWindow(env, session.streamer_id, startTs, endTs);
+    if (dup.duplicate) continue;
+
+    // Event anlegen
+    const res = await run(env,
+      `INSERT INTO detected_events (session_id, streamer_id, event_type, start_ts, end_ts, peak_ts, description, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'chat')`,
+      [session.id, session.streamer_id, eventType, startTs, endTs, peakTs,
+       `Chat-Hype (${metrics.messages} Msg, ${metrics.distinctUsers} User, Score ${score})`]
+    );
+    const eventId = res.meta.last_row_id;
+
+    // Score speichern (versioniert)
+    await run(env,
+      `INSERT INTO event_scores (event_id, hype_score, virality_score, hype_breakdown, scoring_version, model_name)
+       VALUES (?, ?, 0, ?, 'hype-v1', 'rules')`,
+      [eventId, score, JSON.stringify({ metrics, weights, spamRemoved: metrics.spamRemoved })]
+    );
+
+    await markWindowProcessed(env, session.streamer_id, startTs, endTs, eventId);
+    detected.push({ event_id: eventId, streamer_id: session.streamer_id, score, event_type: eventType });
+  }
+
+  return { detected: detected.length, events: detected };
+}
+
+// ---------------------------------------------------------------------------
 // Cron: alle 5 Minuten → Streamer-Status prüfen (Phase 2)
 // ---------------------------------------------------------------------------
 async function handleCron(scheduled, env, ctx) {
@@ -179,14 +275,17 @@ async function handleCron(scheduled, env, ctx) {
     await run(env, `INSERT INTO processing_jobs (job_type, status, runner, started_at)
                      VALUES ('monitor','running','cron', datetime('now'))`);
 
-    // Twitch-Live-Status abrufen + in DB schreiben
+    // 1) Twitch-Live-Status abrufen + in DB schreiben
     const status = await syncStreamStatuses(env);
-
     await log(env, 'info', 'cron', `Streamer-Check: live=${status.live}, neu=${status.started}, beendet=${status.ended}, GTA=${status.gta}`);
+
+    // 2) Hype-Erkennung auf live GTA-Sessions
+    const hype = await detectHype(env);
+    await log(env, 'info', 'cron', `Hype-Erkennung: ${hype.detected} Events`, JSON.stringify(hype.events));
 
     await run(env, `UPDATE processing_jobs SET status='done', finished_at=datetime('now')
                      WHERE job_type='monitor' AND status='running' ORDER BY id DESC LIMIT 1`);
-    return json({ ok: true, message: 'cron checked', ...status });
+    return json({ ok: true, message: 'cron checked', ...status, ...hype });
   } catch (e) {
     await log(env, 'error', 'cron', e.message);
     return err(e.message, 500);
@@ -281,6 +380,12 @@ export default {
       if (path === '/api/publish' && method === 'POST') {
         const body = await request.json().catch(() => ({}));
         return createJob(env, body);
+      }
+
+      // ── Hype-Detection (Phase 3) ──
+      if (path === '/api/hype-detect' && method === 'GET') {
+        const result = await detectHype(env);
+        return json(result);
       }
 
       // ── Stats ──

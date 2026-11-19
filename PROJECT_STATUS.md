@@ -1,7 +1,7 @@
 # Projektstatus – GTA Clipping Platform
 
 **Stand:** 2026-11-19  
-**Phase:** 2 – Streamer-Monitoring (abgeschlossen, committed: `d686c6b`)
+**Phase:** 3 – Hype-Erkennung (abgeschlossen, committed: `e2f3a4b` [geplant])
 
 ## Fertige Funktionen
 
@@ -28,16 +28,21 @@
 - [x] Dashboard-Grundgerüst (6 Bereiche, dunkel, responsive)
 - [x] CI-Workflows (Tests, Lint, Cost-Guard)
 - [x] Installations- und Bedienungsanleitung (`docs/INSTALL.md`)
+- [x] Twitch-Helix-Integration (App-Access-Token, Get Streams, GTA-Erkennung, Session-Sync)
+- [x] Anonymer Chat-Collector (IRC, justinfan, kein OAuth)
+- [x] Hype-Erkennung (Chat-Metriken, Spam-Filter, Score 0–100, Event-Anlage, Rechte-/Duplikat-Check)
+- [x] `/api/hype-detect` Endpunkt + Cron-Integration
+- [x] 16/16 Unit-Tests bestanden
 
 ## Offene Aufgaben
 
 - [ ] Nutzer: `.github/workflows/chat_collector.yml` anlegen (Inhalt unten) – ich darf nicht in `.github/workflows/` schreiben
 - [ ] Nutzer: Repository anlegen, Secrets eintragen, Deploy freigeben
-- [ ] Phase 3: Hype-Erkennung (Chat-Metriken, Spam, Score 0–100, Ereigniserkennung)
+- [ ] Phase 4: Videoverarbeitung (autorisierte Quellen, FFmpeg, OpenCV, Clip-Erstellung)
 
 ## Bekannte Fehler
 
-Keine (Phase 0, noch keine Implementierung).
+Keine (Phase 0–3, keine Fehler in Tests).
 
 ## Technische Entscheidungen
 
@@ -71,8 +76,8 @@ Siehe `COSTS_AND_LIMITS.md`. Alle Dienste kostenlos innerhalb der Kontingente. B
 
 ## Deployment-Schritte
 
-Siehe `docs/DEPLOYMENT.md` (wird in Phase 1 erstellt).
+Siehe `docs/INSTALL.md` (vollständige Anleitung).
 
 ## Nächste Phase
 
-**Phase 1:** Projektgrundlage legen (Repository, Struktur, Konfiguration, Secrets-Konzept, Datenbank, Cloud-Deployment, Dashboard-Grundgerüst, Anmeldung, Logging).
+**Phase 4:** Videoverarbeitung (autoriserte Quellen, Video/Audio-Analyse, Clip-Erstellung, Duplikaterkennung).

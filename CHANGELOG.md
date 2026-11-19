@@ -51,6 +51,18 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 3: Hype-Erkennung
+
+### Hinzugefügt
+- `worker/src/lib/hype.js`: Chat-Metriken, Spam-Erkennung, Hype-Score 0–100, Virality-Score, Konfidenz-Dämpfung bei <20 Nachrichten
+- `worker/src/lib/hype-detect.test.js`: 7 Tests für Metriken, Spam, Keyword-Einzelentscheidung
+- `worker/src/index.js`: `detectHype()` (Chat-Fenster 60s, Score, Event-Anlage, Rechte-, Duplikat-Check), `/api/hype-detect` (GET), Cron ruft Hype-Erkennung auf
+- `worker/src/lib/twitch.js`: (Phase 2, unverändert)
+
+### Dokumentation
+- `PLAN.md`: Phase 3 abgehakt
+- `PROJECT_STATUS.md`: Phase 3 abgeschlossen
+
 ## [Unreleased] – Phase 2: Streamer-Monitoring
 
 ### Hinzugefügt

@@ -20,5 +20,6 @@ bucket_name = "gta-clipping-media"
 crons = ["*/5 * * * *"]
 
 # Secrets per `wrangler secret put`:
-#   TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, TWITCH_EVENTSUB_SECRET,
+#   TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET
 #   SUPABASE_JWT_SECRET, ZERNIO_API_KEY, OPENROUTER_API_KEY
+# (TWITCH_EVENTSUB_SECRET wird nicht benötigt – kein EventSub-Webhook)
