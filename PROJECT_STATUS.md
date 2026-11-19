@@ -1,7 +1,7 @@
 # Projektstatus – GTA Clipping Platform
 
-**Stand:** 2026-11-18  
-**Phase:** 1 – Projektgrundlage (in Arbeit)
+**Stand:** 2026-11-19  
+**Phase:** 2 – Streamer-Monitoring (abgeschlossen, committed: `d686c6b`)
 
 ## Fertige Funktionen
 
@@ -31,9 +31,9 @@
 
 ## Offene Aufgaben
 
-- [ ] Tests ausführen und Phase 1 abhaken
+- [ ] Nutzer: `.github/workflows/chat_collector.yml` anlegen (Inhalt unten) – ich darf nicht in `.github/workflows/` schreiben
 - [ ] Nutzer: Repository anlegen, Secrets eintragen, Deploy freigeben
-- [ ] Phase 2: Streamer-Monitoring (Twitch-Helix, EventSub, Chat-Erfassung)
+- [ ] Phase 3: Hype-Erkennung (Chat-Metriken, Spam, Score 0–100, Ereigniserkennung)
 
 ## Bekannte Fehler
 

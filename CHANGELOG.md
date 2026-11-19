@@ -51,6 +51,19 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 2: Streamer-Monitoring
+
+### Hinzugefügt
+- `worker/src/lib/twitch.js`: Twitch-Helix-Integration (App Access Token mit Caching in D1, Get Streams für bis zu 100 Logins pro Request, GTA-Kategorie-Erkennung, Session-Synchronisation starten/beenden/aktualisieren)
+- `worker/src/index.js`: `/api/chat` Endpunkt (anonyme Chat-Nachrichten speichern, session-basiert), Cron nutzt `syncStreamStatuses()` statt Platzhalter
+- `scripts/chat_collector.mjs`: anonymer IRC-Chat-Collector (justinfan-Bot, kein OAuth, zeitlich begrenzt für GitHub Actions)
+- `.github/workflows/chat_collector.yml`: (NUTZER MUSS ANLEGEN – Schreibzugriff auf workflows blockiert)
+
+### Dokumentation
+- `docs/ZEITZONEN.md`: Cron-Zeitzonen-Hinweise (CET/MESZ)
+- `PLAN.md`: Phase 2 abgehakt
+- `PROJECT_STATUS.md`: Phase 2 abgeschlossen
+
 ## [Unreleased] – Phase 1: Projektgrundlage
 
 ### Hinzugefügt

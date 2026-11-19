@@ -29,11 +29,14 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [ ] Nutzer: Repository anlegen, Secrets eintragen, Deploy freigeben
 
 ## Phase 2 – Streamer-Monitoring
-- [ ] Twitch-Anbindung (Helix API, OAuth, App-Access-Token)
-- [ ] Stream-Erkennung (online/offline, Kategorie, GTA-Erkennung)
-- [ ] Chat-Erfassung (EventSub WebSocket, Nachricht + Zeitstempel)
-- [ ] Streamer-Verwaltung (Dashboard: hinzufügen, entfernen, priorisieren)
-- [ ] GTA-Aktivität dokumentieren (Sessions, Zeitfenster)
+- [x] Twitch-Anbindung (Helix API, App-Access-Token mit Caching)
+- [x] Stream-Erkennung (online/offline, Kategorie, GTA-Erkennung)
+- [x] Chat-Erfassung (anonymes IRC via justinfan, kein OAuth; EventSub-Webhook erfordert channel:bot vom Streamer – nicht vorausgesetzt)
+- [ ] Streamer-Verwaltung (Dashboard: hinzufügen, entfernen, priorisieren) – API-Endpunkt existiert, UI folgt
+- [x] GTA-Aktivität dokumentieren (Sessions, Zeitfenster, started_at/ended_at)
+- [x] Cron-Job (alle 5 Min) synchronisiert Live-Status in D1
+- [x] /api/chat Endpunkt für anonyme Chat-Eingabe
+- [x] Duplikatschutz & Rechte-Prüfung bereits in Phase 1 implementiert
 
 ## Phase 3 – Hype-Erkennung
 - [ ] Chat-Analyse (Metriken: Nachrichten/Sek, unique User, Emotes, Keywords)
