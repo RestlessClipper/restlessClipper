@@ -9,6 +9,7 @@ import { checkRight, requireRight } from './lib/rights.js';
 import { checkLimit, usageOverview } from './lib/costs.js';
 import { chatMetrics, hypeScore, viralityScore, isSpamLike } from './lib/hype.js';
 import { isDuplicateWindow, markWindowProcessed, phashSimilar } from './lib/dedupe.js';
+import { getLiveStreams, syncStreamStatuses } from './lib/twitch.js';
 
 const ALLOWED_ORIGIN = '*';
 const CORS_HEADERS = {
@@ -46,27 +47,6 @@ async function withAuth(env, req, handler) {
 }
 
 // ---------------------------------------------------------------------------
-// Cron: alle 5 Minuten → Streamer-Status prüfen (Phase 2 füllt Logik)
-// ---------------------------------------------------------------------------
-async function handleCron(scheduled, env, ctx) {
-  console.log('[cron] scheduled streamer check', scheduled.cron);
-  try {
-    await run(env, `INSERT INTO processing_jobs (job_type, status, runner, started_at)
-                     VALUES ('monitor','running','cron', datetime('now'))`);
-
-    // Platzhalter: Phase 2 implementiert die Twitch-Helix-Abfrage hier.
-    // Bis dahin wird nur protokolliert, dass der Cron läuft.
-    await log(env, 'info', 'cron', 'Scheduled streamer check ausgeführt (Phase 2 füllt Twitch-Integration)');
-
-    await run(env, `UPDATE processing_jobs SET status='done', finished_at=datetime('now')
-                     WHERE job_type='monitor' AND status='running' ORDER BY id DESC LIMIT 1`);
-    return json({ ok: true, message: 'cron checked' });
-  } catch (e) {
-    await log(env, 'error', 'cron', e.message);
-    return err(e.message, 500);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Streamer-Verwaltung (Bereich 3 im Dashboard)
 // ---------------------------------------------------------------------------
@@ -163,6 +143,56 @@ async function getJobs(env) {
   return json({ jobs: results });
 }
 
+async function ingestChat(env, body) {
+  const { messages } = body || {};
+  if (!Array.isArray(messages)) return err('messages array required', 400);
+
+  let saved = 0;
+  for (const m of messages) {
+    // channel = streamer-id (lowercase), sofern vorhanden
+    if (!m.channel || !m.message || !m.username) continue;
+    try {
+      await run(
+        env,
+        `INSERT INTO chat_messages (session_id, streamer_id, ts, user_id, user_name, message, emotes, badges, msg_type, created_at)
+         VALUES (
+           (SELECT id FROM stream_sessions WHERE streamer_id = ? AND ended_at IS NULL ORDER BY id DESC LIMIT 1),
+           ?, ?, ?, ?, ?, ?, ?, 'chat', datetime('now'))
+        `,
+        [m.channel.toLowerCase(), m.channel.toLowerCase(), m.ts, m.username.toLowerCase(), m.username,
+         m.message, JSON.stringify(m.emotes || []), JSON.stringify(m.badges || [])]
+      );
+      saved++;
+    } catch {
+      // einzelne Nachricht überspringen (z.B. keine offene Session)
+    }
+  }
+  return json({ saved });
+}
+
+// ---------------------------------------------------------------------------
+// Cron: alle 5 Minuten → Streamer-Status prüfen (Phase 2)
+// ---------------------------------------------------------------------------
+async function handleCron(scheduled, env, ctx) {
+  console.log('[cron] scheduled streamer check', scheduled.cron);
+  try {
+    await run(env, `INSERT INTO processing_jobs (job_type, status, runner, started_at)
+                     VALUES ('monitor','running','cron', datetime('now'))`);
+
+    // Twitch-Live-Status abrufen + in DB schreiben
+    const status = await syncStreamStatuses(env);
+
+    await log(env, 'info', 'cron', `Streamer-Check: live=${status.live}, neu=${status.started}, beendet=${status.ended}, GTA=${status.gta}`);
+
+    await run(env, `UPDATE processing_jobs SET status='done', finished_at=datetime('now')
+                     WHERE job_type='monitor' AND status='running' ORDER BY id DESC LIMIT 1`);
+    return json({ ok: true, message: 'cron checked', ...status });
+  } catch (e) {
+    await log(env, 'error', 'cron', e.message);
+    return err(e.message, 500);
+  }
+}
+
 async function createJob(env, body) {
   const { clip_id, mode = 'A', post_mode = 'draft', idempotency_key } = body || {};
   if (!clip_id || !idempotency_key) return err('clip_id and idempotency_key required');
@@ -226,6 +256,12 @@ export default {
 
       // ── Sessions ──
       if (path === '/api/sessions' && method === 'GET') return getSessions(env);
+
+      // ── Chat-Eingang (vom anonymen Collector) ──
+      if (path === '/api/chat' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        return ingestChat(env, body);
+      }
 
       // ── Events ──
       if (path === '/api/events' && method === 'GET') return getEvents(env);
