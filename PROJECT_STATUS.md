@@ -1,7 +1,7 @@
 # Projektstatus – GTA Clipping Platform
 
-**Stand:** 2026-11-19  
-**Phase:** 3 – Hype-Erkennung (abgeschlossen, committed: `e2f3a4b` [geplant])
+**Stand:** 2026-11-22  
+**Phase:** 4 – Videoverarbeitung (Teil 1 abgeschlossen, committed: `d6b099b`)
 
 ## Fertige Funktionen
 
@@ -32,13 +32,13 @@
 - [x] Anonymer Chat-Collector (IRC, justinfan, kein OAuth)
 - [x] Hype-Erkennung (Chat-Metriken, Spam-Filter, Score 0–100, Event-Anlage, Rechte-/Duplikat-Check)
 - [x] `/api/hype-detect` Endpunkt + Cron-Integration
-- [x] 16/16 Unit-Tests bestanden
+- [x] 25/25 Unit-Tests bestanden (inkl. clip.test.js)
 
 ## Offene Aufgaben
 
 - [ ] Nutzer: `.github/workflows/chat_collector.yml` anlegen (Inhalt unten) – ich darf nicht in `.github/workflows/` schreiben
 - [ ] Nutzer: Repository anlegen, Secrets eintragen, Deploy freigeben
-- [ ] Phase 4: Videoverarbeitung (autorisierte Quellen, FFmpeg, OpenCV, Clip-Erstellung)
+- [ ] Phase 4 (Rest): Videoanalyse (Szenenerkennung, Bewegung, Gesicht), Audioanalyse, FFmpeg-Render, Duplikaterkennung
 
 ## Bekannte Fehler
 
@@ -80,4 +80,4 @@ Siehe `docs/INSTALL.md` (vollständige Anleitung).
 
 ## Nächste Phase
 
-**Phase 4:** Videoverarbeitung (autoriserte Quellen, Video/Audio-Analyse, Clip-Erstellung, Duplikaterkennung).
+**Phase 4 (Rest):** Videoanalyse, Audioanalyse, FFmpeg-Render, Duplikaterkennung.
