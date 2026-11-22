@@ -50,11 +50,14 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [ ] Synchronisierung Chat ↔ Video (Phase 4)
 
 ## Phase 4 – Videoverarbeitung
-- [ ] Autorisierte Videoquellen (Streamer-Dateien, freigegebene VODs)
+- [x] Autorisierte Videoquellen (`video_sources`-Tabelle, nur streamer_file/authorized_feed/published_vod, Rechte-Check + permission_ref)
+- [x] Clip-Planung (`planClipWindow()`: Peak ±5s, Mindest- und Höchstlänge, clamping, reine Logik ohne I/O)
+- [x] `/api/sources` (GET/POST) und `/api/plan-clip` (POST) Endpunkte
+- [x] 25/25 Unit-Tests (inkl. clip.test.js)
 - [ ] Videoanalyse (Szenenerkennung, Bewegung, Gesicht, Spielgeschehen)
 - [ ] Audioanalyse (Schreien, Lachen, Lautstärke, Stille)
 - [ ] Ereigniszuordnung (Chat, Audio, Video synchronisieren)
-- [ ] Clip-Erstellung (FFmpeg, Kontext ±5 s, Anfang/Höhepunkt/Ende)
+- [ ] Clip-Erstellung (FFmpeg, Anfang/Höhepunkt/Ende)
 - [ ] Duplikaterkennung (Perceptual Hash, Audio-Fingerprint, Zeitstempel)
 
 ## Phase 5 – KI-Bearbeitung

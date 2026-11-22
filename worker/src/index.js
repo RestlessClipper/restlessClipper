@@ -10,6 +10,7 @@ import { checkLimit, usageOverview } from './lib/costs.js';
 import { chatMetrics, hypeScore, viralityScore, isSpamLike } from './lib/hype.js';
 import { isDuplicateWindow, markWindowProcessed, phashSimilar } from './lib/dedupe.js';
 import { getLiveStreams, syncStreamStatuses } from './lib/twitch.js';
+import { planClipWindow, relativeSeconds, isSourceKindAllowed } from './lib/clip.js';
 
 const ALLOWED_ORIGIN = '*';
 const CORS_HEADERS = {
@@ -125,6 +126,98 @@ async function createEvent(env, body) {
 async function getClips(env) {
   const { results } = await all(env, `SELECT * FROM clips ORDER BY created_at DESC LIMIT 200`);
   return json({ clips: results });
+}
+
+// ---------------------------------------------------------------------------
+// Videoquellen (Phase 4) – nur autorisierte Typen
+// ---------------------------------------------------------------------------
+async function getSources(env) {
+  const { results } = await all(env,
+    `SELECT v.*, s.display_name FROM video_sources v
+       LEFT JOIN streamers s ON s.id = v.streamer_id
+      ORDER BY v.created_at DESC LIMIT 200`
+  );
+  return json({ sources: results });
+}
+
+async function addSource(env, body) {
+  const { streamer_id, kind, location, session_id, duration_seconds, width, height, fps, permission_ref, notes } = body || {};
+  if (!streamer_id || !location) return err('streamer_id and location required');
+
+  // Nur autorisierte Quellentypen
+  if (!isSourceKindAllowed(kind)) {
+    return err('source_kind_not_allowed', 403, 'only streamer_file, authorized_feed, published_vod');
+  }
+  // Herkunfts-Autorisierung (Verarbeitung) muss dokumentiert sein
+  const rights = await checkRight(env, streamer_id, 'process');
+  if (!rights.allowed) return err(`source_rejected: ${rights.reason}`, 403, rights.reason);
+  // Explizite Nachweis-Referenz fordern
+  if (!permission_ref) return err('permission_ref required (Nachweis der Erlaubnis)', 400);
+
+  await run(env,
+    `INSERT INTO video_sources
+       (streamer_id, kind, location, session_id, duration_seconds, width, height, fps, permission_ref, verified_at, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`,
+    [streamer_id, kind, location, session_id || null, duration_seconds ?? null,
+     width ?? null, height ?? null, fps ?? null, permission_ref, notes || null]
+  );
+  return json({ ok: true }, 201);
+}
+
+// ---------------------------------------------------------------------------
+// Clip-Planung (Phase 4): aus einem Event einen Clip-Kandidaten ableiten
+// ---------------------------------------------------------------------------
+async function planClip(env, body) {
+  const { event_id } = body || {};
+  if (!event_id) return err('event_id required');
+
+  const ev = await get(env, `SELECT * FROM detected_events WHERE id = ?`, [event_id]);
+  if (!ev) return err('event not found', 404);
+
+  // Rechte
+  const rights = await checkRight(env, ev.streamer_id, 'process');
+  if (!rights.allowed) return err(`processing not allowed: ${rights.reason}`, 403, rights.reason);
+
+  // Passende autorisierte Quelle
+  const src = await get(env,
+    `SELECT * FROM video_sources WHERE streamer_id = ? AND session_id IS ? ORDER BY id DESC LIMIT 1`,
+    [ev.streamer_id, ev.session_id ?? null]
+  ) || await get(env,
+    `SELECT * FROM video_sources WHERE streamer_id = ? ORDER BY id DESC LIMIT 1`,
+    [ev.streamer_id]
+  );
+  if (!src) return err('no_authorized_source', 409, 'authorized video source required');
+
+  // Peak relativ zur Quelle
+  const session = ev.session_id
+    ? await get(env, `SELECT started_at FROM stream_sessions WHERE id = ?`, [ev.session_id])
+    : null;
+  const sourceStartIso = session?.started_at || src.created_at;
+  const peakSec = relativeSeconds(ev.peak_ts || ev.start_ts, sourceStartIso);
+
+  const cfg = (await getSetting(env, 'clip', null)) || {};
+  const win = planClipWindow({
+    peakSeconds: Math.max(0, peakSec),
+    sourceDuration: src.duration_seconds || 0,
+    preRoll: cfg.pre_roll_seconds ?? 5,
+    postRoll: cfg.post_roll_seconds ?? 5,
+    minSeconds: cfg.min_seconds ?? 8,
+    maxSeconds: cfg.max_seconds ?? 45,
+  });
+
+  const res = await run(env,
+    `INSERT INTO clips (event_id, streamer_id, status, duration_seconds)
+     VALUES (?, ?, 'candidate', ?)`,
+    [ev.id, ev.streamer_id, win.duration]
+  );
+
+  return json({
+    ok: true,
+    clip_id: res.meta.last_row_id,
+    source_id: src.id,
+    window: win,
+    peak_relative_seconds: peakSec,
+  }, 201);
 }
 
 // ---------------------------------------------------------------------------
@@ -371,6 +464,19 @@ export default {
 
       // ── Clips ──
       if (path === '/api/clips' && method === 'GET') return getClips(env);
+
+      // ── Videoquellen (Phase 4) ──
+      if (path === '/api/sources' && method === 'GET') return getSources(env);
+      if (path === '/api/sources' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        return addSource(env, body);
+      }
+
+      // ── Clip-Planung (Phase 4) ──
+      if (path === '/api/plan-clip' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        return planClip(env, body);
+      }
 
       // ── Rechte ──
       if (path === '/api/rights' && method === 'GET') return getRights(env);

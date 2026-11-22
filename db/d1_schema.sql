@@ -281,3 +281,24 @@ CREATE TABLE IF NOT EXISTS processed_windows (
   created_at    TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE(streamer_id, window_start, window_end)
 );
+
+-- ---------------------------------------------------------------------------
+-- Autorisiertes Videomaterial (Phase 4)
+-- Nur Quellen mit dokumentierter Erlaubnis dürfen verarbeitet werden.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS video_sources (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  streamer_id   TEXT NOT NULL REFERENCES streamers(id) ON DELETE CASCADE,
+  kind          TEXT NOT NULL CHECK (kind IN ('streamer_file','authorized_feed','published_vod')),
+  location      TEXT NOT NULL,            -- URL oder R2-Key
+  session_id    INTEGER REFERENCES stream_sessions(id) ON DELETE SET NULL,
+  duration_seconds REAL,
+  width         INTEGER,
+  height        INTEGER,
+  fps           REAL,
+  permission_ref TEXT,                    -- Verweis auf permissions.id oder Nachweis
+  verified_at   TEXT,
+  notes         TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_sources_streamer ON video_sources(streamer_id, created_at);

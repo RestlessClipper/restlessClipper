@@ -51,6 +51,17 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 4: Videoverarbeitung
+
+### Hinzugefügt
+- `worker/src/lib/clip.js`: planClipWindow() (Peak ±5s, Mindest-/Höchstlänge, Clamping an Quelle), relativeSeconds() (ISO→Sekunden), isSourceKindAllowed(), clipJobKey()
+- `worker/src/lib/clip.test.js`: 7 Tests (symmetrischer Kontext, Videoanfang/Ende, Höchstlänge, kurze Quelle, ungültige Eingaben)
+- `worker/src/index.js`: `/api/sources` (GET/POST, nur autorisierte Typen + Rechte-Check + permission_ref), `/api/plan-clip` (Clip-Kandidat aus Event ableiten)
+- `db/d1_schema.sql`: `video_sources`-Tabelle (nur autorisierte Quellen)
+
+### Dokumentation
+- `PLAN.md`: Phase 4 teilweise abgehakt
+
 ## [Unreleased] – Phase 3: Hype-Erkennung
 
 ### Hinzugefügt
