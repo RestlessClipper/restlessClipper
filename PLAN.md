@@ -54,10 +54,10 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [x] Clip-Planung (`planClipWindow()`: Peak ±5s, Mindest- und Höchstlänge, clamping, reine Logik ohne I/O)
 - [x] `/api/sources` (GET/POST) und `/api/plan-clip` (POST) Endpunkte
 - [x] 25/25 Unit-Tests (inkl. clip.test.js)
-- [ ] Videoanalyse (Szenenerkennung, Bewegung, Gesicht, Spielgeschehen)
-- [ ] Audioanalyse (Schreien, Lachen, Lautstärke, Stille)
+- [x] Audioanalyse (`analyzeAudioSegments()`: Lautstärke-Spike, Sprechphase, Stille-nach-Ereignis; reine Logik, testbar)
+- [x] Videoanalyse (`analyzeVideoFrames()`: Szenewechsel, Bewegung, Gesicht, GTA-HUD; reine Logik, testbar)
 - [ ] Ereigniszuordnung (Chat, Audio, Video synchronisieren)
-- [ ] Clip-Erstellung (FFmpeg, Anfang/Höhepunkt/Ende)
+- [ ] Clip-Erstellung (FFmpeg-Render)
 - [ ] Duplikaterkennung (Perceptual Hash, Audio-Fingerprint, Zeitstempel)
 
 ## Phase 5 – KI-Bearbeitung
