@@ -51,6 +51,18 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 4: Videoverarbeitung (Fortsetzung)
+
+### Hinzugefügt
+- `worker/src/lib/audio.js`: analyzeAudioSegments() (Lautstärke-Spike, Sprechphase, Stille), audioEventScore()
+- `worker/src/lib/audio.test.js`: 7 Tests (Spike, Sprechphase, Stille)
+- `worker/src/lib/video.js`: analyzeVideoFrames() (Szenewechsel, Bewegung, Gesicht, GTA-HUD), videoEventScore()
+- `worker/src/lib/video.test.js`: 6 Tests (Szenenwechsel, Bewegung, Gesicht, GTA-HUD, ruhige Frames)
+- `db/d1_schema.sql`: `video_sources`-Tabelle (bereits Phase 4-Teil 1)
+
+### Dokumentation
+- `PLAN.md`: Phase 4 teilweise abgehakt
+
 ## [Unreleased] – Phase 4: Videoverarbeitung
 
 ### Hinzugefügt

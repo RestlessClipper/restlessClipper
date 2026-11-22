@@ -32,13 +32,13 @@
 - [x] Anonymer Chat-Collector (IRC, justinfan, kein OAuth)
 - [x] Hype-Erkennung (Chat-Metriken, Spam-Filter, Score 0–100, Event-Anlage, Rechte-/Duplikat-Check)
 - [x] `/api/hype-detect` Endpunkt + Cron-Integration
-- [x] 25/25 Unit-Tests bestanden (inkl. clip.test.js)
+- [x] 37/37 Unit-Tests bestanden (inkl. audio.test.js, video.test.js)
 
 ## Offene Aufgaben
 
 - [ ] Nutzer: `.github/workflows/chat_collector.yml` anlegen (Inhalt unten) – ich darf nicht in `.github/workflows/` schreiben
 - [ ] Nutzer: Repository anlegen, Secrets eintragen, Deploy freigeben
-- [ ] Phase 4 (Rest): Videoanalyse (Szenenerkennung, Bewegung, Gesicht), Audioanalyse, FFmpeg-Render, Duplikaterkennung
+- [ ] Phase 4 (Rest): Ereigniszuordnung Chat↔Video, FFmpeg-Render, Duplikaterkennung
 
 ## Bekannte Fehler
 
