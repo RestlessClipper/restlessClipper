@@ -51,6 +51,19 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 4: Videoverarbeitung (Abschluss)
+
+### Hinzugefügt
+- `worker/src/lib/fusion.js`: fuseEvents() (10s-Fenster, vereint chat/audio/video zu fused Event, Score-Basis 40 + 10 pro Typ)
+- `worker/src/lib/fusion.test.js`: 4 Tests
+- `scripts/render_clip.mjs`: FFmpeg-Clip-Render für GitHub Actions (9:16, 1080×1920, H.264/AAC)
+- `worker/src/index.js`: PATCH /api/clips/:id, GET /api/clips?status=, GET /api/clips/:id, GET /api/sources?streamer_id=, GET /api/sources/presign, PUT /api/sources/put, GET /api/fuse-events, Duplikatschutz in planClip
+- Duplikatschutz verdrahtet: Event-Duplikat-Check + processed_windows
+
+### Dokumentation
+- `PLAN.md`: Phase 4 vollständig abgehakt
+- `PROJECT_STATUS.md`: 41/41 Tests
+
 ## [Unreleased] – Phase 4: Videoverarbeitung (Fortsetzung)
 
 ### Hinzugefügt

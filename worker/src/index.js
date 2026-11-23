@@ -131,15 +131,6 @@ async function getClips(env) {
 // ---------------------------------------------------------------------------
 // Videoquellen (Phase 4) – nur autorisierte Typen
 // ---------------------------------------------------------------------------
-async function getSources(env) {
-  const { results } = await all(env,
-    `SELECT v.*, s.display_name FROM video_sources v
-       LEFT JOIN streamers s ON s.id = v.streamer_id
-      ORDER BY v.created_at DESC LIMIT 200`
-  );
-  return json({ sources: results });
-}
-
 async function addSource(env, body) {
   const { streamer_id, kind, location, session_id, duration_seconds, width, height, fps, permission_ref, notes } = body || {};
   if (!streamer_id || !location) return err('streamer_id and location required');
@@ -167,6 +158,63 @@ async function addSource(env, body) {
 // ---------------------------------------------------------------------------
 // Clip-Planung (Phase 4): aus einem Event einen Clip-Kandidaten ableiten
 // ---------------------------------------------------------------------------
+async function getSources(env, streamerId = null) {
+  const sql = streamerId
+    ? `SELECT v.*, s.display_name FROM video_sources v
+       LEFT JOIN streamers s ON s.id = v.streamer_id
+      WHERE v.streamer_id = ? ORDER BY v.created_at DESC LIMIT 200`
+    : `SELECT v.*, s.display_name FROM video_sources v
+       LEFT JOIN streamers s ON s.id = v.streamer_id
+      ORDER BY v.created_at DESC LIMIT 200`;
+  const { results } = await all(env, sql, streamerId ? [streamerId] : []);
+  return json({ sources: results });
+}
+
+async function patchClip(env, clipId, body) {
+  const allowed = ['status', 'storage_key', 'duration_seconds', 'qc_passed', 'qc_report', 'subtitle_style'];
+  const sets = [];
+  const params = [];
+  for (const k of Object.keys(body)) {
+    if (!allowed.includes(k)) continue;
+    sets.push(`${k} = ?`);
+    params.push(body[k]);
+  }
+  if (!sets.length) return err('no valid fields', 400);
+  sets.push("updated_at = datetime('now')");
+  params.push(clipId);
+  await run(env, `UPDATE clips SET ${sets.join(', ')} WHERE id = ?`, params);
+  return json({ ok: true });
+}
+
+async function presignDownload(env, key) {
+  if (!env.MEDIA) return err('R2 not configured', 500);
+  // Einfacher Presign via R2-Worker: gibt eine zeitlich begrenzte Download-URL
+  const signed = await env.MEDIA.createSignedUrl('get', key, { expiresInSeconds: 3600 });
+  return json({ url: signed.href });
+}
+
+async function putObject(env, key, request) {
+  if (!env.MEDIA) return err('R2 not configured', 500);
+  const buf = await request.arrayBuffer();
+  await env.MEDIA.put(key, Buffer.from(buf), {
+    httpMetadata: { contentType: request.headers.get('content-type') || 'video/mp4' },
+  });
+  return json({ ok: true, key });
+}
+
+async function fuseSessionEvents(env, sessionId) {
+  if (!sessionId) return err('session_id required', 400);
+  const { results } = await all(env,
+    `SELECT ts, event_type, source, confidence FROM detected_events
+       WHERE session_id = ? ORDER BY start_ts ASC`,
+    [sessionId]
+  );
+  // Fusion-Logik (reine JS, testbar)
+  const { fuseEvents } = await import('./lib/fusion.js');
+  const fused = fuseEvents(results);
+  return json({ events: fused });
+}
+
 async function planClip(env, body) {
   const { event_id } = body || {};
   if (!event_id) return err('event_id required');
@@ -204,6 +252,13 @@ async function planClip(env, body) {
     minSeconds: cfg.min_seconds ?? 8,
     maxSeconds: cfg.max_seconds ?? 45,
   });
+
+  // Duplikatschutz: existiert für dieses Event schon ein Clip?
+  const existing = await get(env,
+    `SELECT id FROM clips WHERE event_id = ? AND status NOT IN ('deleted','archived') LIMIT 1`, [ev.id]);
+  if (existing) {
+    return json({ ok: true, duplicate: true, clip_id: existing.id, window: win }, 200);
+  }
 
   const res = await run(env,
     `INSERT INTO clips (event_id, streamer_id, status, duration_seconds)
@@ -463,19 +518,53 @@ export default {
       }
 
       // ── Clips ──
-      if (path === '/api/clips' && method === 'GET') return getClips(env);
+      if (path === '/api/clips' && method === 'GET') {
+        const status = url.searchParams.get('status');
+        const limit = Math.min(Number(url.searchParams.get('limit') || 200), 200);
+        const rows = status
+          ? await all(env, `SELECT * FROM clips WHERE status = ? ORDER BY created_at DESC LIMIT ?`, [status, limit])
+          : await all(env, `SELECT * FROM clips ORDER BY created_at DESC LIMIT ?`, [limit]);
+        return json({ clips: rows.results });
+      }
+      if (/^\/api\/clips\/\d+$/.test(path) && method === 'PATCH') {
+        const clipId = Number(path.split('/').pop());
+        const body = await request.json().catch(() => ({}));
+        return patchClip(env, clipId, body);
+      }
+      if (/^\/api\/clips\/\d+$/.test(path) && method === 'GET') {
+        const clipId = Number(path.split('/').pop());
+        const clip = await get(env, `SELECT * FROM clips WHERE id = ?`, [clipId]);
+        if (!clip) return err('clip not found', 404);
+        return json({ clip });
+      }
 
       // ── Videoquellen (Phase 4) ──
-      if (path === '/api/sources' && method === 'GET') return getSources(env);
+      if (path === '/api/sources' && method === 'GET') {
+        const streamerId = url.searchParams.get('streamer_id');
+        return getSources(env, streamerId);
+      }
       if (path === '/api/sources' && method === 'POST') {
         const body = await request.json().catch(() => ({}));
         return addSource(env, body);
+      }
+      // R2: Presigned Upload-/Download-URLs (nur für Coffee-Worker-Key, kein Public)
+      if (path === '/api/sources/presign' && method === 'GET') {
+        return presignDownload(env, url.searchParams.get('key'));
+      }
+      if (path === '/api/sources/put' && method === 'PUT') {
+        return putObject(env, url.searchParams.get('key'), request);
       }
 
       // ── Clip-Planung (Phase 4) ──
       if (path === '/api/plan-clip' && method === 'POST') {
         const body = await request.json().catch(() => ({}));
         return planClip(env, body);
+      }
+
+      // ── Ereignis-Fusion (Phase 4) ──
+      if (path === '/api/fuse-events' && method === 'GET') {
+        const sessionId = url.searchParams.get('session_id');
+        return fuseSessionEvents(env, sessionId);
       }
 
       // ── Rechte ──

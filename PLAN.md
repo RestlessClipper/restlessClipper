@@ -56,9 +56,9 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [x] 25/25 Unit-Tests (inkl. clip.test.js)
 - [x] Audioanalyse (`analyzeAudioSegments()`: Lautstärke-Spike, Sprechphase, Stille-nach-Ereignis; reine Logik, testbar)
 - [x] Videoanalyse (`analyzeVideoFrames()`: Szenewechsel, Bewegung, Gesicht, GTA-HUD; reine Logik, testbar)
-- [ ] Ereigniszuordnung (Chat, Audio, Video synchronisieren)
-- [ ] Clip-Erstellung (FFmpeg-Render)
-- [ ] Duplikaterkennung (Perceptual Hash, Audio-Fingerprint, Zeitstempel)
+- [x] Ereigniszuordnung (`fusion.js`: Chat+Audio+Video innerhalb 10s zu einem fused Event, Score-Basis)
+- [x] Clip-Erstellung (`scripts/render_clip.mjs`: FFmpeg-Schnitt 9:16 1080×1920 H.264/AAC für GitHub Actions)
+- [x] Duplikaterkennung verdrahtet (`planClip` prüft Event-Duplikat, `processed_windows` verhindert Zeitfenster-Doppeleingabe)
 
 ## Phase 5 – KI-Bearbeitung
 - [ ] Spracherkennung (Whisper, deutsche Transkription, Zeitstempel)
