@@ -1,0 +1,219 @@
+// ===========================================================================
+// Untertitel-Engine (Phase 5): reine, testbare Logik.
+// Wird in GitHub Actions ausgeführt (Whisper für Transkription, ffmpeg für
+// Render). Cloudflare Workers dürfen wegen 10ms CPU-Limit keine Subtitle-
+// Rendering durchführen.
+//
+// Regeln aus config/defaults.json (subtitles):
+//  - max_words_per_card: 3 (max 3 Wörter pro Einblendung)
+//  - max_chars_per_line: 22
+//  - style: word_pop (gelb-grün, schwarzer Outline, wie Referenzen)
+//  - safe_zone: bottom 20%, right 15%, top 8%
+// ===========================================================================
+
+import { all, run } from './db.js';
+
+const DEFAULT_SUB_CONFIG = {
+  style: 'word_pop',
+  max_words_per_card: 3,
+  max_chars_per_line: 22,
+  safe_zone: { bottom_pct: 20, right_pct: 15, top_pct: 8 },
+  font: 'Montserrat ExtraBold',
+  font_color: '#ffffff',
+  outline_color: '#000000',
+  outline_width: 4,
+  highlight_color: '#e3d52a', // gelb-grün wie Referenzen
+  min_card_ms: 600,           // Karte mindestens 0.6s anzeigen
+  max_card_ms: 2500,          // Karte maximal 2.5s
+};
+
+/**
+ * Spracherkennungs-Segmente (Whisper) in Untertitel-Karten aufteilen.
+ * Jede Karte: max 3 Wörter, max 22 Zeichen pro Zeile, zeitlich begrenzt.
+ *
+ * @param {Array<{start:number, end:number, word:string}[]>} wordSegments – wortgenaue Timestamps
+ * @param {object} cfg – Subtitle-Konfiguration
+ * @returns {Array<{start:number, end:number, text:string, lines:string[], highlight_word_index:number|null}>}
+ */
+export function buildSubtitleCards(wordSegments, cfg = null) {
+  const DEFAULT_SUB_CONFIG = {
+    style: 'word_pop',
+    max_words_per_card: 3,
+    max_chars_per_line: 22,
+    safe_zone: { bottom_pct: 20, right_pct: 15, top_pct: 8 },
+    font: 'Montserrat ExtraBold',
+    font_color: '#ffffff',
+    outline_color: '#000000',
+    outline_width: 4,
+    highlight_color: '#e3d52a',
+    min_card_ms: 600,
+    max_card_ms: 2500,
+  };
+  const c = { ...DEFAULT_SUB_CONFIG, ...(cfg || {}) };
+  const cards = [];
+  if (!wordSegments || !wordSegments.length) return cards;
+
+  let i = 0;
+  while (i < wordSegments.length) {
+    // Gruppe: bis zu max_words_per_card Wörter
+    const group = wordSegments.slice(i, i + c.max_words_per_card);
+    const start = Number(group[0].start);
+    let end = Number(group[group.length - 1].end);
+
+    // Mindest- und Höchstdauer einer Karte
+    if (end - start < c.min_card_ms / 1000) end = start + c.min_card_ms / 1000;
+    if (end - start > c.max_card_ms / 1000) end = start + c.max_card_ms / 1000;
+
+    const text = group.map((w) => w.word.trim()).join(' ');
+    const lines = wrapText(text, c.max_chars_per_line);
+
+    cards.push({
+      start,
+      end,
+      text,
+      lines,
+      highlight_word_index: null, // vom Renderer gesetzt (aktuelles Wort)
+    });
+    i += group.length;
+  }
+
+  // Karten dürfen sich nicht überlappen (korrigiere falls nötig)
+  for (let j = 1; j < cards.length; j++) {
+    if (cards[j].start < cards[j - 1].end) {
+      cards[j].start = cards[j - 1].end + 0.05;
+    }
+  }
+
+  return cards;
+}
+
+/**
+ * Text auf mehrere Zeilen umbrechen (max Zeichen pro Zeile).
+ * @param {string} text
+ * @param {number} maxChars
+ * @returns {string[]}
+ */
+export function wrapText(text, maxChars = 22) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let current = '';
+  for (const w of words) {
+    const trial = current ? current + ' ' + w : w;
+    if (trial.length <= maxChars) {
+      current = trial;
+    } else {
+      if (current) lines.push(current);
+      current = w;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+/**
+ * Prüft, ob ein Textfeld innerhalb der Safe Zone liegt.
+ * @param {object} box – {x, y, width, height} in Pixel (1080x1920)
+ * @param {object} cfg – Subtitle-Konfiguration mit safe_zone
+ * @returns {{ok:boolean, violations:string[]}}
+ */
+export function checkSafeZone(box, cfg = DEFAULT_SUB_CONFIG) {
+  const c = { ...DEFAULT_SUB_CONFIG, ...cfg };
+  const violations = [];
+  const canvasW = 1080;
+  const canvasH = 1920;
+
+  // Untere 20%: TikTok-UI (Caption, Musik, etc.)
+  const bottomLimit = canvasH * (1 - c.safe_zone.bottom_pct / 100);
+  if (box.y + box.height > bottomLimit) {
+    violations.push(`bottom: ${Math.round(box.y + box.height)}px > ${Math.round(bottomLimit)}px`);
+  }
+  // Rechte 15%: Interaktionen (Like, Kommentar, Teilen)
+  const rightLimit = canvasW * (1 - c.safe_zone.right_pct / 100);
+  if (box.x + box.width > rightLimit) {
+    violations.push(`right: ${Math.round(box.x + box.width)}px > ${Math.round(rightLimit)}px`);
+  }
+  // Obere 8%: TikTok-UI (Benutzername, Musik)
+  const topLimit = canvasH * (c.safe_zone.top_pct / 100);
+  if (box.y < topLimit) {
+    violations.push(`top: ${box.y}px < ${Math.round(topLimit)}px`);
+  }
+
+  return { ok: violations.length === 0, violations };
+}
+
+/**
+ * Berechnet den Anzeige-Box-Bereich für eine Untertitelkarte.
+ * Zentriert horizontal, vertikal ca. 60% von oben (Standard für TikTok-Untertitel).
+ * @param {number} cardWidth
+ * @param {number} cardHeight
+ * @returns {{x:number, y:number, width:number, height:number}}
+ */
+export function subtitleBox(cardWidth, cardHeight) {
+  return {
+    x: Math.round((1080 - cardWidth) / 2),
+    y: Math.round(1920 * 0.55 - cardHeight / 2),
+    width: cardWidth,
+    height: cardHeight,
+  };
+}
+
+/**
+ * Generiert ASS-Untertitel-Datei (Advanced SubStation Alpha) für ffmpeg.
+ * Jede Karte = ein Dialog-Eintrag mit wortgenauer Hervorhebung.
+ * @param {Array} cards – aus buildSubtitleCards
+ * @param {object} cfg – Konfiguration
+ * @returns {string} ASS-Datei-Inhalt
+ */
+export function generateAssSubtitles(cards, cfg = DEFAULT_SUB_CONFIG) {
+  const c = { ...DEFAULT_SUB_CONFIG, ...cfg };
+  const header = `[Script Info]\nTitle: GTA Clipping\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,${c.font},70,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,${c.outline_width},0,2,0,0,40,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+
+  const lines = cards.map((card) => {
+    const start = formatAssTime(card.start);
+    const end = formatAssTime(card.end);
+    // Wort-für-Wort Hervorhebung: aktuelles Wort gelb, Rest weiß
+    const words = card.text.split(/\s+/);
+    const highlighted = words
+      .map((w, idx) =>
+        card.highlight_word_index !== null && idx === card.highlight_word_index
+          ? `{\\c&H${c.highlight_color.slice(1)}&}${w}{\\c&HFFFFFF&}`
+          : w
+      )
+      .join(' ');
+    const text = `{\\an2}${highlighted}`;
+    return `Dialogue: 0,${start},${end},Default,,0,0,0,,${text}`;
+  });
+
+  return header + lines.join('\n') + '\n';
+}
+
+/**
+ * Zeit in ASS-Format (H:MM:SS.cc)
+ * @param {number} seconds
+ */
+function formatAssTime(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  const cs = Math.round((seconds % 1) * 100);
+  return `${String(h).padStart(1, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+}
+
+// ---------------------------------------------------------------------------
+// DB: Untertitel zu einem Clip speichern
+// ---------------------------------------------------------------------------
+export async function storeSubtitles(env, clipId, cards, language = 'de') {
+  if (!cards.length) return 0;
+  // Karten als JSON in clip_subtitles speichern (R2 für große Dateien später)
+  const contentRef = `subtitles/clip_${clipId}.json`;
+  await run(env,
+    `INSERT INTO clip_subtitles (clip_id, language, format, content_ref, style, created_at)
+     VALUES (?, ?, 'json', ?, ?, datetime('now'))
+     ON CONFLICT(clip_id) DO UPDATE SET
+       language = excluded.language,
+       content_ref = excluded.content_ref,
+       style = excluded.style`,
+    [clipId, language, contentRef, c.style || 'word_pop']
+  );
+  return cards.length;
+}

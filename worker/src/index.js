@@ -11,6 +11,8 @@ import { chatMetrics, hypeScore, viralityScore, isSpamLike } from './lib/hype.js
 import { isDuplicateWindow, markWindowProcessed, phashSimilar } from './lib/dedupe.js';
 import { getLiveStreams, syncStreamStatuses } from './lib/twitch.js';
 import { planClipWindow, relativeSeconds, isSourceKindAllowed } from './lib/clip.js';
+import { buildSubtitleCards, generateAssSubtitles } from './lib/subtitles.js';
+import { computeCropTrack, reframeFilter } from './lib/reframe.js';
 
 const ALLOWED_ORIGIN = '*';
 const CORS_HEADERS = {
@@ -575,6 +577,32 @@ export default {
       if (path === '/api/publish' && method === 'POST') {
         const body = await request.json().catch(() => ({}));
         return createJob(env, body);
+      }
+
+      // ── Untertitel (Phase 5) ──
+      if (path === '/api/subtitles' && method === 'GET') {
+        const clipId = Number(url.searchParams.get('clip_id'));
+        if (!clipId) return err('clip_id required', 400);
+        const sub = await get(env, `SELECT * FROM clip_subtitles WHERE clip_id = ?`, [clipId]);
+        return json({ subtitle: sub || null });
+      }
+      if (path === '/api/subtitles/build' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const { clip_id, words } = body || {};
+        if (!clip_id || !Array.isArray(words)) return err('clip_id and words required', 400);
+        const cfg = (await getSetting(env, 'subtitles', null)) || {};
+        const cards = buildSubtitleCards(words, cfg);
+        return json({ cards });
+      }
+
+      // ── Reframing (Phase 5) ──
+      if (path === '/api/reframe' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const { frames } = body || {};
+        if (!Array.isArray(frames)) return err('frames required', 400);
+        const cfg = (await getSetting(env, 'reframe', null)) || {};
+        const track = computeCropTrack(frames, cfg);
+        return json({ track });
       }
 
       // ── Hype-Detection (Phase 3) ──

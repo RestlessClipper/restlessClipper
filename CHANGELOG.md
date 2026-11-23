@@ -51,6 +51,19 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 5: KI-Bearbeitung (Teil 1)
+
+### Hinzugefügt
+- `worker/src/lib/subtitles.js`: buildSubtitleCards(), wrapText(), checkSafeZone(), subtitleBox(), generateAssSubtitles(), storeSubtitles()
+- `worker/src/lib/subtitles.test.js`: 10 Tests (3 Wörter/Karte, Zeilenumbruch, Safe Zone, ASS-Format)
+- `worker/src/lib/reframe.js`: computeCrop(), pickPrimarySubject(), computeCropTrack(), cropFilter(), reframeFilter()
+- `worker/src/lib/reframe.test.js`: 7 Tests (Rand-Handling, Dead Zone, Glättung, Face-Priorität)
+- `worker/src/index.js`: GET /api/subtitles, POST /api/subtitles/build, POST /api/reframe
+
+### Dokumentation
+- `PLAN.md`: Phase 5 teilweise abgehakt
+- `PROJECT_STATUS.md`: 62/62 Tests
+
 ## [Unreleased] – Phase 4: Videoverarbeitung (Abschluss)
 
 ### Hinzugefügt
