@@ -13,6 +13,7 @@ import { getLiveStreams, syncStreamStatuses } from './lib/twitch.js';
 import { planClipWindow, relativeSeconds, isSourceKindAllowed } from './lib/clip.js';
 import { buildSubtitleCards, generateAssSubtitles } from './lib/subtitles.js';
 import { computeCropTrack, reframeFilter } from './lib/reframe.js';
+import { runQC, qcDecision } from './lib/qc.js';
 
 const ALLOWED_ORIGIN = '*';
 const CORS_HEADERS = {
@@ -603,6 +604,17 @@ export default {
         const cfg = (await getSetting(env, 'reframe', null)) || {};
         const track = computeCropTrack(frames, cfg);
         return json({ track });
+      }
+
+      // ── Qualitätskontrolle (Phase 6) ──
+      if (path === '/api/qc' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const { clip, probe, measurements } = body || {};
+        if (!clip || !probe) return err('clip and probe required', 400);
+        const cfg = (await getSetting(env, 'qc', null)) || {};
+        const report = runQC(clip, probe, measurements || {}, cfg);
+        const decision = qcDecision(report);
+        return json({ ...report, decision });
       }
 
       // ── Hype-Detection (Phase 3) ──

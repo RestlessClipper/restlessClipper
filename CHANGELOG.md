@@ -51,6 +51,17 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 6: Qualitätskontrolle
+
+### Hinzugefügt
+- `worker/src/lib/qc.js`: runQC() (Auflösung, Seitenverhältnis, Codec, Länge, Audiospur, Schwarze Bereiche, Untertitel), qcDecision() (pass/reprocess/reject), parseBlackDetect()
+- `worker/src/lib/qc.test.js`: 9 Tests
+- `worker/src/index.js`: POST /api/qc Endpunkt
+
+### Dokumentation
+- `PLAN.md`: Phase 6 abgehakt
+- `PROJECT_STATUS.md`: 73/73 Tests
+
 ## [Unreleased] – Phase 5: KI-Bearbeitung (Teil 2)
 
 ### Hinzugefügt

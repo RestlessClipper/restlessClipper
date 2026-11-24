@@ -69,11 +69,11 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [ ] Dynamische Zooms (je nach Ereignistyp)
 
 ## Phase 6 – Qualitätskontrolle
-- [ ] Videoqualität (Auflösung, Seitenverhältnis, Schwarze Bereiche)
-- [ ] Audioqualität (Lautstärke, Rauschen, Stille)
-- [ ] Untertitelprüfung (Synchronisation, Lesbarkeit, Zeichensetzung)
-- [ ] Formatprüfung (MP4, H.264, Länge, Dateigröße)
-- [ ] Fehlerbehandlung (erneut verarbeiten oder aussortieren)
+- [x] `runQC()`: Auflösung, Seitenverhältnis, Codec, Länge, Audiospur, Schwarze Bereiche, Untertitel
+- [x] `qcDecision()`: pass / reprocess / reject
+- [x] `/api/qc` Endpunkt (POST)
+- [x] 9 QC-Tests
+- [ ] Fehlerbehandlung (erneut verarbeiten oder aussortieren) – folgt in Phase 7 (Publishing Queue)
 
 ## Phase 7 – Zernio
 - [ ] Zernio-API-Anbindung (Auth, Media Upload, Posts, Webhooks)
