@@ -64,9 +64,9 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [x] Untertitel-Engine (`buildSubtitleCards`, `wrapText`, `checkSafeZone`, `generateAssSubtitles`, 10 Tests)
 - [x] Safe-Zone-Prüfung (unten 20%, rechts 15%, oben 8%)
 - [x] Reframing (`computeCropTrack`, Glättung, Dead Zone, ffmpeg-Filter, 7 Tests)
-- [ ] Spracherkennung (Whisper, deutsche Transkription, Zeitstempel) – CI-Skript folgt
+- [x] Spracherkennung (`scripts/transcribe_clip.mjs`: Whisper, deutsche Transkription, Zeitstempel, CI-fähig)
+- [x] 9:16-Rendering (`scripts/render_final.mjs`: crop+scale, ASS-Overlay, Musik-Mix, H.264/AAC, ffprobe-Validierung)
 - [ ] Dynamische Zooms (je nach Ereignistyp)
-- [ ] 9:16-Rendering (1080×1920, H.264, TikTok-kompatibel)
 
 ## Phase 6 – Qualitätskontrolle
 - [ ] Videoqualität (Auflösung, Seitenverhältnis, Schwarze Bereiche)

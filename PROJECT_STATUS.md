@@ -39,7 +39,7 @@
 - [ ] Nutzer: `.github/workflows/chat_collector.yml` anlegen (Inhalt unten) – ich darf nicht in `.github/workflows/` schreiben
 - [ ] Nutzer: Repository anlegen, Secrets eintragen, Deploy freigeben
 - [x] Phase 4 (Rest): Ereignis-Fusion, FFmpeg-Render-Skript, Duplikatschutz verdrahtet (41/41 Tests)
-- [x] Phase 5 (Teil 1): Untertitel-Engine + Reframing (62/41 Tests gesamt)
+- [x] Phase 5 (Teil 2): Whisper-Transkription + finaler 9:16-Render-Job (62/62 Tests)
 
 ## Bekannte Fehler
 

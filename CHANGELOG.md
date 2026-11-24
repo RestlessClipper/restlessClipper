@@ -51,6 +51,12 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 5: KI-Bearbeitung (Teil 2)
+
+### Hinzugefügt
+- `scripts/transcribe_clip.mjs`: Whisper-Transkription (deutsch, wortgenau, CI-fähig)
+- `scripts/render_final.mjs`: finaler 9:16-Render (crop+scale, ASS-Overlay, Musik-Mix, H.264/AAC, ffprobe-Validierung)
+
 ## [Unreleased] – Phase 5: KI-Bearbeitung (Teil 1)
 
 ### Hinzugefügt
