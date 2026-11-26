@@ -76,13 +76,12 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [ ] Fehlerbehandlung (erneut verarbeiten oder aussortieren) – folgt in Phase 7 (Publishing Queue)
 
 ## Phase 7 – Zernio
-- [ ] Zernio-API-Anbindung (Auth, Media Upload, Posts, Webhooks)
-- [ ] API-Schlüssel (GitHub Secret ZERNIO_API_KEY)
-- [ ] Media Upload (Presigned URL, 5 GB-Limit, 1 h-Gültigkeit)
-- [ ] Publishing Queue (idempotent, Duplikatschutz)
-- [ ] Captions & Hashtags (KI-generiert, deutsch, kein Clickbait)
-- [ ] Statuskontrolle (Post-Status, Webhook-Empfang)
-- [ ] Fehlerbehandlung (Retry, Rate-Limit, Kapazitätsfehler)
+- [x] `zernio.js`: Presign, Upload-File, Create Post, Get Post, requireTiktokConsent (keine hardcodierten Zustimmungen)
+- [x] `zernio.test.js`: 9 Tests (Consent-Prüfung, Presign, Post mit Idempotency-Key, 409, Webhook)
+- [x] `/api/zernio/post` (GET), `/api/zernio/webhook` (POST, idempotent), `/api/zernio/consent-check` (POST)
+- [ ] Publishing Queue (idempotent, Duplikatschutz) – folgt
+- [ ] Captions & Hashtags (KI-generiert, deutsch, kein Clickbait) – folgt in Phase 7 (OpenRouter)
+- [ ] Fehlerbehandlung (Retry, Rate-Limit, Kapazitätsfehler) – folgt
 
 ## Phase 8 – Performance
 - [ ] Statistiken (Views, Likes, Kommentare, Shares, Wiedergabedauer)

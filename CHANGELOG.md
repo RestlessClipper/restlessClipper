@@ -51,6 +51,17 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 7: Zernio Publishing (Teil 1)
+
+### Hinzugefügt
+- `worker/src/lib/zernio.js`: zernioPresign(), zernioUploadFile(), zernioCreatePost(), zernioGetPost(), requireTiktokConsent() (keine hardcodierten Zustimmungen), createPublishingJob(), updatePublishingJob(), storeZernioPost(), handleZernioWebhook()
+- `worker/src/lib/zernio.test.js`: 9 Tests (Consent, Presign, Post, Idempotency, Webhook)
+- `worker/src/index.js`: GET /api/zernio/post, POST /api/zernio/webhook, POST /api/zernio/consent-check
+
+### Dokumentation
+- `PLAN.md`: Phase 7 teilweise abgehakt
+- `PROJECT_STATUS.md`: 83/83 Tests
+
 ## [Unreleased] – Phase 6: Qualitätskontrolle
 
 ### Hinzugefügt

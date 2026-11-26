@@ -14,6 +14,7 @@ import { planClipWindow, relativeSeconds, isSourceKindAllowed } from './lib/clip
 import { buildSubtitleCards, generateAssSubtitles } from './lib/subtitles.js';
 import { computeCropTrack, reframeFilter } from './lib/reframe.js';
 import { runQC, qcDecision } from './lib/qc.js';
+import { zernioGetPost, handleZernioWebhook, requireTiktokConsent } from './lib/zernio.js';
 
 const ALLOWED_ORIGIN = '*';
 const CORS_HEADERS = {
@@ -615,6 +616,32 @@ export default {
         const report = runQC(clip, probe, measurements || {}, cfg);
         const decision = qcDecision(report);
         return json({ ...report, decision });
+      }
+
+      // ── Zernio Publishing (Phase 7) ──
+      if (path === '/api/zernio/post' && method === 'GET') {
+        const postId = url.searchParams.get('post_id');
+        if (!postId) return err('post_id required', 400);
+        const post = await zernioGetPost(env, postId);
+        return json(post);
+      }
+
+      // Zernio Webhook (idempotent, kein Geheimnis nötig – Signaturprüfung folgt)
+      if (path === '/api/zernio/webhook' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const result = await handleZernioWebhook(env, body);
+        return json(result);
+      }
+
+      // TikTok-Zustimmungsprüfung (vor Veröffentlichung)
+      if (path === '/api/zernio/consent-check' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        try {
+          requireTiktokConsent(body.tiktok_settings || {});
+          return json({ ok: true, message: 'TikTok-Zustimmungen vorhanden' });
+        } catch (e) {
+          return err(e.message, 403, e.code);
+        }
       }
 
       // ── Hype-Detection (Phase 3) ──
