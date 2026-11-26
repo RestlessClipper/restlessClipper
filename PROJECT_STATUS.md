@@ -41,6 +41,7 @@
 - [x] Phase 4 (Rest): Ereignis-Fusion, FFmpeg-Render-Skript, Duplikatschutz verdrahtet
 - [x] Phase 5 (Teil 2): Whisper-Transkription + finaler 9:16-Render-Job
 - [x] Phase 6 – Qualitätskontrolle (Videoqualität, Audioqualität, Untertitelprüfung, Formatprüfung, qcDecision)
+- [x] Phase 7 (Teil 1): Zernio-API (Presign, Upload, Post, Get Post, requireTiktokConsent, consent-check, webhook, 83/83 Tests)
 
 ## Bekannte Fehler
 
