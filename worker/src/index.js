@@ -15,6 +15,8 @@ import { buildSubtitleCards, generateAssSubtitles } from './lib/subtitles.js';
 import { computeCropTrack, reframeFilter } from './lib/reframe.js';
 import { runQC, qcDecision } from './lib/qc.js';
 import { zernioGetPost, handleZernioWebhook, requireTiktokConsent } from './lib/zernio.js';
+import { processPublishingQueue, retryJob } from './lib/publish_queue.js';
+import { buildCaption, buildCaptionRules } from './lib/captions.js';
 
 const ALLOWED_ORIGIN = '*';
 const CORS_HEADERS = {
@@ -616,6 +618,37 @@ export default {
         const report = runQC(clip, probe, measurements || {}, cfg);
         const decision = qcDecision(report);
         return json({ ...report, decision });
+      }
+
+      // ── Caption- & Hashtag-Generierung (Phase 7 Teil 2, Anforderung 18) ──
+      if (path === '/api/caption/build' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const { event_type, streamer_slug, game_name, extra_tags } = body || {};
+        if (!event_type) return err('event_type required', 400);
+        const result = buildCaptionRules({ eventType: event_type, streamerSlug: streamer_slug, gameName: game_name, extraTags: extra_tags || [] });
+        return json(result);
+      }
+      if (path === '/api/caption/generate' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const { event_type, streamer_slug, game_name } = body || {};
+        if (!event_type) return err('event_type required', 400);
+        const result = await buildCaption(env, { eventType: event_type, streamerSlug: streamer_slug, gameName: game_name });
+        return json(result);
+      }
+
+      // ── Publishing Queue (Phase 7 Teil 2) ──
+      if (path === '/api/publish/process' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const dryRun = Boolean(body.dryRun);
+        const limit = Math.min(Number(body.limit || 5), 10);
+        const result = await processPublishingQueue(env, { dryRun, limit });
+        return json(result);
+      }
+      if (path === '/api/publish/retry' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        if (!body.job_id) return err('job_id required', 400);
+        const result = await retryJob(env, body.job_id);
+        return json(result);
       }
 
       // ── Zernio Publishing (Phase 7) ──

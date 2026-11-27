@@ -79,9 +79,9 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [x] `zernio.js`: Presign, Upload-File, Create Post, Get Post, requireTiktokConsent (keine hardcodierten Zustimmungen)
 - [x] `zernio.test.js`: 9 Tests (Consent-Prüfung, Presign, Post mit Idempotency-Key, 409, Webhook)
 - [x] `/api/zernio/post` (GET), `/api/zernio/webhook` (POST, idempotent), `/api/zernio/consent-check` (POST)
-- [ ] Publishing Queue (idempotent, Duplikatschutz) – folgt
-- [ ] Captions & Hashtags (KI-generiert, deutsch, kein Clickbait) – folgt in Phase 7 (OpenRouter)
-- [ ] Fehlerbehandlung (Retry, Rate-Limit, Kapazitätsfehler) – folgt
+- [x] Publishing Queue (idempotent via Idempotency-Key, Duplikatschutz, Retry max 3, Kapazitätsfehler-Pause)
+- [x] Captions & Hashtags (regelbasiert + optional OpenRouter nur `:free`, Validierung gegen Clickbait/erfundene Zahlen)
+- [x] Fehlerbehandlung (Retry, Kapazitätsfehler-Erkennung, Endgültig-festgelegt nach 3 Versuchen)
 
 ## Phase 8 – Performance
 - [ ] Statistiken (Views, Likes, Kommentare, Shares, Wiedergabedauer)

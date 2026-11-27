@@ -51,6 +51,18 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 7: Zernio Publishing (Teil 2)
+
+### Hinzugefügt
+- `worker/src/lib/publish_queue.js`: processPublishingQueue() (Rechte-Check, TikTok-Zustimmung, Duplikatschutz, Retry max 3, Kapazitätsfehler-Pause), retryJob()
+- `worker/src/lib/publish_queue.test.js`: 4 Tests
+- `worker/src/lib/captions.js`: buildCaptionRules(), buildCaption() (OpenRouter nur `:free`), normalizeHashtags(), validateCaptionText() (kein Clickbait/erfundene Zahlen), isFreeModel()
+- `worker/src/lib/captions.test.js`: 12 Tests
+- `worker/src/index.js`: POST /api/publish/process, POST /api/publish/retry, POST /api/caption/build, POST /api/caption/generate
+
+### Behoben
+- `publish_queue.js`: tiktok_settings wurde als String statt Objekt an requireTiktokConsent übergeben → JSON.parse
+
 ## [Unreleased] – Phase 7: Zernio Publishing (Teil 1)
 
 ### Hinzugefügt
