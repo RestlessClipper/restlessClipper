@@ -1,0 +1,21 @@
+name: Render Clips
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'  # alle 10 Minuten prüfen
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: ffmpeg installieren
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Render ausführen
+        run: node scripts/render_clip.mjs
+        env:
+          API_BASE: ${{ secrets.WORKER_API_BASE }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
