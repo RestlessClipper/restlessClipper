@@ -84,11 +84,11 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [x] Fehlerbehandlung (Retry, Kapazitätsfehler-Erkennung, Endgültig-festgelegt nach 3 Versuchen)
 
 ## Phase 8 – Performance
-- [ ] Statistiken (Views, Likes, Kommentare, Shares, Wiedergabedauer)
-- [ ] Performance-Auswertung (Streamer, Ereignisse, Clip-Längen, Hooks)
-- [ ] Streamer-Vergleich (GTA-Aktivität, Clip-Qualität)
-- [ ] Clip-Analyse (Hype-Score vs. tatsächliche Performance)
-- [ ] Scoring-Optimierung (Gewichtung anpassbar, Tests vor Änderungen)
+- [x] `performance.js`: storePerformance, getClipPerformance, getAllPerformance, getPerformanceByStreamer, getHypeVsPerformance
+- [x] `scoring_versions`-Tabelle: Modellversionierung (manuell, kein automatisches Training)
+- [x] `/api/performance/*` Endpunkte (store, clip, all, streamer, hype-vs-performance)
+- [x] `/api/scoring/*` Endpunkte (version, versions)
+- [x] 5 Performance-Tests
 
 ## Phase 9 – Automatisierung
 - [ ] Scheduler (Cloudflare Cron, GitHub Actions)

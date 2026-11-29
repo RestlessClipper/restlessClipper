@@ -51,6 +51,18 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 8: Performance-Analyse
+
+### Hinzugefügt
+- `worker/src/lib/performance.js`: storePerformance(), getClipPerformance(), getAllPerformance(), getPerformanceByStreamer(), getHypeVsPerformance(), recordScoringVersion(), getScoringVersions(), compareScoringVersions()
+- `worker/src/lib/performance.test.js`: 5 Tests
+- `worker/src/index.js`: POST /api/performance/store, GET /api/performance/clip, GET /api/performance/all, GET /api/performance/streamer, GET /api/performance/hype-vs-performance, POST /api/scoring/version, GET /api/scoring/versions
+- `db/d1_schema.sql`: scoring_versions-Tabelle (Modellversionierung)
+
+### Dokumentation
+- `PLAN.md`: Phase 8 abgehakt
+- `PROJECT_STATUS.md`: 104/104 Tests
+
 ## [Unreleased] – Phase 7: Zernio Publishing (Teil 2)
 
 ### Hinzugefügt

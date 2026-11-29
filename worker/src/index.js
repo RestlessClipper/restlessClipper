@@ -17,6 +17,7 @@ import { runQC, qcDecision } from './lib/qc.js';
 import { zernioGetPost, handleZernioWebhook, requireTiktokConsent } from './lib/zernio.js';
 import { processPublishingQueue, retryJob } from './lib/publish_queue.js';
 import { buildCaption, buildCaptionRules } from './lib/captions.js';
+import { storePerformance, getClipPerformance, getAllPerformance, getPerformanceByStreamer, getHypeVsPerformance, recordScoringVersion, getScoringVersions } from './lib/performance.js';
 
 const ALLOWED_ORIGIN = '*';
 const CORS_HEADERS = {
@@ -664,6 +665,37 @@ export default {
         const body = await request.json().catch(() => ({}));
         const result = await handleZernioWebhook(env, body);
         return json(result);
+      }
+
+      // ── Performance-Analyse (Phase 8) ──
+      if (path === '/api/performance/store' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const id = await storePerformance(env, body);
+        return json({ id }, 201);
+      }
+      if (path === '/api/performance/clip' && method === 'GET') {
+        const clipId = Number(url.searchParams.get('clip_id'));
+        if (!clipId) return err('clip_id required', 400);
+        return json(await getClipPerformance(env, clipId));
+      }
+      if (path === '/api/performance/all' && method === 'GET') {
+        return json({ metrics: await getAllPerformance(env) });
+      }
+      if (path === '/api/performance/streamer' && method === 'GET') {
+        return json({ by_streamer: await getPerformanceByStreamer(env) });
+      }
+      if (path === '/api/performance/hype-vs-performance' && method === 'GET') {
+        return json({ comparisons: await getHypeVsPerformance(env) });
+      }
+
+      // ── Scoring-Versionen (manuell, kein automatisches Training) ──
+      if (path === '/api/scoring/version' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const id = await recordScoringVersion(env, body);
+        return json({ id }, 201);
+      }
+      if (path === '/api/scoring/versions' && method === 'GET') {
+        return json({ versions: await getScoringVersions(env) });
       }
 
       // TikTok-Zustimmungsprüfung (vor Veröffentlichung)

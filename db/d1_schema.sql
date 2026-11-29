@@ -302,3 +302,16 @@ CREATE TABLE IF NOT EXISTS video_sources (
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_sources_streamer ON video_sources(streamer_id, created_at);
+
+-- ---------------------------------------------------------------------------
+-- Scoring-Versionen (Phase 8): Modellversionierung, nachvollziehbare Änderungen.
+-- Kein automatisches Training – nur manuell dokumentierte Versionen.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS scoring_versions (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  version     TEXT NOT NULL UNIQUE,          -- z.B. 'hype-v2'
+  weights     TEXT,                          -- JSON
+  rationale   TEXT,
+  changed_by  TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
