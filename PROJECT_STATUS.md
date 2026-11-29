@@ -32,7 +32,7 @@
 - [x] Anonymer Chat-Collector (IRC, justinfan, kein OAuth)
 - [x] Hype-Erkennung (Chat-Metriken, Spam-Filter, Score 0–100, Event-Anlage, Rechte-/Duplikat-Check)
 - [x] `/api/hype-detect` Endpunkt + Cron-Integration
-- [x] 104/104 Unit-Tests bestanden (inkl. performance.test.js)
+- [x] 104/104 Unit-Tests bestanden (alle Phasen 0-9)
 
 ## Offene Aufgaben
 

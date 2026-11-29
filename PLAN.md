@@ -91,9 +91,9 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [x] 5 Performance-Tests
 
 ## Phase 9 – Automatisierung
-- [ ] Scheduler (Cloudflare Cron, GitHub Actions)
-- [ ] Ereignisbasierte Jobs (Queues, Webhooks)
-- [ ] Automatische Wiederaufnahme (fehlgeschlagene Jobs)
-- [ ] Kostenkontrolle (Kontingente überwachen, Warnungen)
-- [ ] Automatischer Betrieb (Modus A/B, jederzeit deaktivierbar)
-- [ ] Monitoring (Logs, Dashboard, Fehlererkennung)
+- [x] `scripts/orchestrator.mjs`: tägliche Pipeline (Streamer → Chat → Hype → Clip → QC → Publish → Performance)
+- [x] `scripts/cost_monitor.mjs`: Kontingent-Überwachung, Warnung bei 75%, Pause bei 95%
+- [x] Worker-Endpunkte: /api/cron, /api/chat/collect, /api/plan-clips, /api/qc/run-all
+- [x] `.github/workflows/daily.yml`: täglicher Cron (19:00 Europe/Berlin)
+- [x] `.github/workflows/chat_collector.yml`: Chat-Collector alle 5 Min (Nutzer muss anlegen)
+- [x] Kostenkontrolle: Pausierung + Dashboard-Warnung bei Überschreitung

@@ -51,6 +51,19 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Phase 9: Automatisierung
+
+### Hinzugefügt
+- `scripts/orchestrator.mjs`: tägliche Pipeline (Streamer → Chat → Hype → Clip → QC → Publish → Performance)
+- `scripts/cost_monitor.mjs`: Kontingent-Überwachung (Warnung 75%, Pause 95%)
+- `worker/src/index.js`: /api/cron, /api/chat/collect, /api/plan-clips, /api/qc/run-all Endpunkte
+- `.github/workflows/daily.yml`: täglicher Cron 19:00 Europe/Berlin
+- `.github/workflows/chat_collector.yml`: (Nutzer muss anlegen – Schreibzugriff blockiert)
+
+### Dokumentation
+- `PLAN.md`: Phase 9 abgehakt
+- `PROJECT_STATUS.md`: alle Phasen 0-9 abgeschlossen
+
 ## [Unreleased] – Phase 8: Performance-Analyse
 
 ### Hinzugefügt

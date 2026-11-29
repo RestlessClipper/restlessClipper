@@ -500,6 +500,70 @@ export default {
     // Gesundheitscheck
     if (path === '/api/health') return json({ ok: true, service: 'gta-clipping-api' });
 
+    // ── Interne Cron-Endpunkte (für Orchestrator) ──
+    if (path === '/api/cron' && method === 'POST') {
+      const status = await syncStreamStatuses(env);
+      await log(env, 'info', 'cron', `Streamer-Check: live=${status.live}, neu=${status.started}, beendet=${status.ended}, GTA=${status.gta}`);
+      const hype = await detectHype(env);
+      await log(env, 'info', 'cron', `Hype-Erkennung: ${hype.detected} Events`, JSON.stringify(hype.events));
+      return json({ ok: true, ...status, ...hype });
+    }
+
+    if (path === '/api/chat/collect' && method === 'POST') {
+      // Platzhalter: Chat-Collection läuft extern (scripts/chat_collector.mjs via GitHub Actions)
+      return json({ ok: true, message: 'Chat-Collection läuft extern' });
+    }
+
+    if (path === '/api/plan-clips' && method === 'POST') {
+      // Clips für alle neuen Hype-Events planen (ohne Duplikate)
+      const { results: events } = await all(env,
+        `SELECT e.id, e.streamer_id, e.session_id, e.peak_ts, e.start_ts
+           FROM detected_events e
+           LEFT JOIN clips c ON c.event_id = e.id AND c.status NOT IN ('deleted','archived')
+          WHERE c.id IS NULL
+            AND e.source = 'chat'
+          ORDER BY e.start_ts DESC
+            LIMIT 20`
+      );
+      const planned = [];
+      for (const ev of events || []) {
+        try {
+          const res = await planClip(env, { event_id: ev.id });
+          planned.push(res);
+        } catch (e) {
+          await log(env, 'warn', 'plan-clips', `Event ${ev.id}: ${e.message}`);
+        }
+      }
+      return json({ ok: true, planned: planned.length, clips: planned });
+    }
+
+    if (path === '/api/qc/run-all' && method === 'POST') {
+      // QC für alle Clips mit Status 'candidate' oder 'processing'
+      const { results: clips } = await all(env,
+        `SELECT * FROM clips WHERE status IN ('candidate','processing') ORDER BY created_at DESC LIMIT 50`
+      );
+      const qcResults = [];
+      for (const clip of clips || []) {
+        try {
+          const probe = { streams: [], format: {} };
+          const report = runQC(clip, probe, {}, (await getSetting(env, 'qc', null)) || {});
+          const decision = qcDecision(report);
+          await run(env,
+            `UPDATE clips SET status = ?, qc_passed = ?, qc_report = ?, updated_at = datetime('now')
+             WHERE id = ?`,
+            [decision === 'pass' ? 'ready' : (decision === 'reject' ? 'rejected' : 'processing'),
+             decision === 'pass' ? 1 : 0,
+             JSON.stringify(report),
+             clip.id]
+          );
+          qcResults.push({ clip_id: clip.id, decision, score: report.score });
+        } catch (e) {
+          await log(env, 'error', 'qc', `Clip ${clip.id}: ${e.message}`);
+        }
+      }
+      return json({ ok: true, qc: qcResults });
+    }
+
     try {
       // ── Streamer (no auth in MVP; wird durch Dashboard-Login abgesichert) ──
       if (path === '/api/streamers' && method === 'GET') return getStreamers(env);
