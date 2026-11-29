@@ -10,11 +10,7 @@ SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
 [[d1_databases]]
 binding = "DB"
 database_name = "gta-clipping"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
-
-[[r2_buckets]]
-binding = "MEDIA"
-bucket_name = "gta-clipping-media"
+database_id = "760e1923-2d94-48eb-aea9-73f6b60a622a"
 
 [triggers]
 crons = ["*/5 * * * *"]

@@ -15,19 +15,9 @@ import { getSetting, setSetting, log } from './db.js';
 const TWITCH_OAUTH_URL = 'https://id.twitch.tv/oauth2/token';
 const HELIX_BASE = 'https://api.twitch.tv/helix';
 
-// Kategorien, die als GTA gelten (case-insensitive Teilstrings)
-const GTA_CATEGORY_PATTERNS = [
-  'grand theft auto',
-  'gta v',
-  'gta 5',
-  'gta roleplay',
-  'gta rp',
-];
-
-export function isGtaCategory(gameName) {
-  if (!gameName) return false;
-  const g = String(gameName).toLowerCase();
-  return GTA_CATEGORY_PATTERNS.some((p) => g.includes(p));
+// Alle Kategorien sind relevant (keine GTA-Einschränkung mehr)
+export function isRelevantCategory() {
+  return true;
 }
 
 /**
@@ -78,7 +68,12 @@ async function helix(env, path, params = {}) {
   const { token, clientId } = await getAppToken(env);
   const url = new URL(HELIX_BASE + path);
   for (const [k, v] of Object.entries(params)) {
-    if (v != null) url.searchParams.set(k, String(v));
+    if (v == null) continue;
+    if (Array.isArray(v)) {
+      for (const item of v) url.searchParams.append(k, String(item));
+    } else {
+      url.searchParams.set(k, String(v));
+    }
   }
   const res = await fetch(url.toString(), {
     headers: { 'Authorization': `Bearer ${token}`, 'Client-Id': clientId },
@@ -95,8 +90,8 @@ async function helix(env, path, params = {}) {
   }
   if (!res.ok) {
     const text = await res.text();
-    await log(env, 'error', 'twitch', `Helix ${path} ${res.status}`, null, text.slice(0, 500));
-    const e = new Error(`Twitch Helix ${path} Fehler ${res.status}`);
+    await log(env, 'error', 'twitch', `Helix ${path} ${res.status}: ${text.slice(0, 300)}`);
+    const e = new Error(`Twitch Helix ${path} Fehler ${res.status}: ${text.slice(0, 200)}`);
     e.status = 502;
     throw e;
   }
@@ -151,15 +146,13 @@ export async function syncStreamStatuses(env) {
 
     if (live) {
       liveCount++;
-      const isGta = isGtaCategory(live.game_name) ? 1 : 0;
-      if (isGta) gtaCount++;
       const nowIso = new Date().toISOString();
 
       if (open && open.external_id === live.id) {
         await env.DB.prepare(
-          `UPDATE stream_sessions SET title=?, game_name=?, game_id=?, is_gta=?, viewer_count=?, last_seen_live=?
+          `UPDATE stream_sessions SET title=?, game_name=?, game_id=?, is_gta=1, viewer_count=?, last_seen_live=?
             WHERE id=?`
-        ).bind(live.title, live.game_name, live.game_id, isGta, live.viewer_count, nowIso, open.id).run();
+        ).bind(live.title, live.game_name, live.game_id, live.viewer_count, nowIso, open.id).run();
       } else {
         // Vorherige offene Session (anderer Stream) schließen
         if (open) {
@@ -171,13 +164,11 @@ export async function syncStreamStatuses(env) {
           `INSERT INTO stream_sessions
              (streamer_id, external_id, title, game_name, game_id, is_gta, viewer_count, started_at, last_seen_live)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(st.id, live.id, live.title, live.game_name, live.game_id, isGta, live.viewer_count,
+        ).bind(st.id, live.id, live.title, live.game_name, live.game_id, 1, live.viewer_count,
                live.started_at, nowIso).run();
         started++;
 
-        if (isGta) {
-          await log(env, 'info', 'twitch', `GTA-Stream erkannt: ${st.display_name}`, live.game_name);
-        }
+        await log(env, 'info', 'twitch', `Stream erkannt: ${st.display_name} (${live.game_name})`, live.game_name);
       }
     } else if (open) {
       // Offline: Session schließen

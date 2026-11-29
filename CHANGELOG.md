@@ -51,6 +51,17 @@ Alle relevanten Änderungen werden in dieser Datei dokumentiert.
 
 ---
 
+## [Unreleased] – Konzeptänderung: Alle Streams statt nur GTA
+
+### Hinzugefügt
+- `worker/src/lib/twitch.js`: `isRelevantCategory()` ersetzt `isGtaCategory()` (immer true), alle Streams werden als `is_gta=1` gespeichert
+- `worker/src/index.js`: Hype-Erkennung filtert nicht mehr nach `is_gta = 1`, sondern nach allen offenen Sessions
+- Konfiguration: Keine GTA-Einschränkung mehr, alle deutschen Streamer werden überwacht
+
+### Dokumentation
+- `PLAN.md`: Phase 2 angepasst (alle Streamer relevant)
+- `PROJECT_STATUS.md`: Twitch-Helix-Integration aktualisiert
+
 ## [Unreleased] – Phase 9: Automatisierung
 
 ### Hinzugefügt
