@@ -494,6 +494,23 @@ export default {
         return json({ ok: true, ...status, ...hype });
       }
 
+      // ── Render-Job (Phase 4.5) ──
+      if (path === '/api/render-job' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const { clip_id } = body || {};
+        if (!clip_id) return err('clip_id required', 400);
+
+        const clip = await get(env, `SELECT * FROM clips WHERE id = ?`, [clip_id]);
+        if (!clip) return err('clip not found', 404);
+        if (clip.status !== 'candidate') return err('clip not in candidate status', 400);
+
+        await run(env,
+          `UPDATE clips SET status = 'processing', updated_at = datetime('now') WHERE id = ?`,
+          [clip_id]
+        );
+        return json({ ok: true, clip_id, status: 'processing' });
+      }
+
       if (path === '/api/chat/collect' && method === 'POST') {
         // Platzhalter: Chat-Collection läuft extern (scripts/chat_collector.mjs via GitHub Actions)
         return json({ ok: true, message: 'Chat-Collection läuft extern' });
