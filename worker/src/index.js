@@ -14,7 +14,7 @@ import { planClipWindow, relativeSeconds, isSourceKindAllowed } from './lib/clip
 import { buildSubtitleCards, generateAssSubtitles } from './lib/subtitles.js';
 import { computeCropTrack, reframeFilter } from './lib/reframe.js';
 import { runQC, qcDecision } from './lib/qc.js';
-import { zernioGetPost, handleZernioWebhook, requireTiktokConsent } from './lib/zernio.js';
+import { zernioGetPost, handleZernioWebhook, requireTiktokConsent, zernioPresign } from './lib/zernio.js';
 import { processPublishingQueue, retryJob } from './lib/publish_queue.js';
 import { buildCaption, buildCaptionRules } from './lib/captions.js';
 import { storePerformance, getClipPerformance, getAllPerformance, getPerformanceByStreamer, getHypeVsPerformance, recordScoringVersion, getScoringVersions } from './lib/performance.js';
@@ -764,6 +764,15 @@ export default {
         } catch (e) {
           return err(e.message, 403, e.code);
         }
+      }
+
+      // ── Zernio Media Presign ──
+      if (path === '/api/zernio/presign' && method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const { filename, contentType } = body || {};
+        if (!filename || !contentType) return err('filename and contentType required', 400);
+        const result = await zernioPresign(env, { filename, contentType });
+        return json(result);
       }
 
       // ── Hype-Detection (Phase 3) ──
