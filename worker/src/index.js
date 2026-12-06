@@ -15,8 +15,10 @@ import { buildSubtitleCards, generateAssSubtitles } from './lib/subtitles.js';
 import { computeCropTrack, reframeFilter } from './lib/reframe.js';
 import { runQC, qcDecision } from './lib/qc.js';
 import { zernioGetPost, handleZernioWebhook, requireTiktokConsent, zernioPresign } from './lib/zernio.js';
+import { getUserToken, buildOAuthUrl, exchangeCode, getUserAuthStatus } from './lib/twitch_auth.js';
 import { processPublishingQueue, retryJob } from './lib/publish_queue.js';
 import { buildCaption, buildCaptionRules } from './lib/captions.js';
+import { fetchAndRegisterClips, downloadVideo } from './lib/twitch_clips.js';
 import { storePerformance, getClipPerformance, getAllPerformance, getPerformanceByStreamer, getHypeVsPerformance, recordScoringVersion, getScoringVersions } from './lib/performance.js';
 
 const ALLOWED_ORIGIN = '*';
@@ -416,15 +418,19 @@ async function handleCron(scheduled, env, ctx) {
 
     // 1) Twitch-Live-Status abrufen + in DB schreiben
     const status = await syncStreamStatuses(env);
-    await log(env, 'info', 'cron', `Streamer-Check: live=${status.live}, neu=${status.started}, beendet=${status.ended}, GTA=${status.gta}`);
+    await log(env, 'info', 'cron', `Streamer-Check: live=${status.live}, neu=${status.started}, beendet=${status.ended}`);
 
-    // 2) Hype-Erkennung auf live GTA-Sessions
+    // 2) Hype-Erkennung auf allen offenen Sessions
     const hype = await detectHype(env);
     await log(env, 'info', 'cron', `Hype-Erkennung: ${hype.detected} Events`, JSON.stringify(hype.events));
 
+    // 3) Bestehende Twitch-Clips als Quellen abholen und als Clips registrieren
+    const clipReg = await fetchAndRegisterClips(env);
+    await log(env, 'info', 'cron', `Twitch-Clips: ${clipReg.registered} neue von ${clipReg.clips}`, JSON.stringify(clipReg));
+
     await run(env, `UPDATE processing_jobs SET status='done', finished_at=datetime('now')
                      WHERE job_type='monitor' AND status='running' ORDER BY id DESC LIMIT 1`);
-    return json({ ok: true, message: 'cron checked', ...status, ...hype });
+    return json({ ok: true, message: 'cron checked', ...status, ...hype, clips: clipReg });
   } catch (e) {
     await log(env, 'error', 'cron', e.message);
     return err(e.message, 500);
@@ -779,6 +785,32 @@ export default {
       if (path === '/api/hype-detect' && method === 'GET') {
         const result = await detectHype(env);
         return json(result);
+      }
+
+      // ── Twitch User-Autorisierung (Phase 4.5) ──
+      if (path === '/api/twitch/auth/url' && method === 'GET') {
+        return json({ url: buildOAuthUrl(env), hint: 'Diese URL im Browser öffnen und autorisieren.' });
+      }
+      if (path === '/api/twitch/auth/callback' && method === 'GET') {
+        const code = url.searchParams.get('code');
+        const oauthError = url.searchParams.get('error_description') || url.searchParams.get('error');
+        if (oauthError) return json({ ok: false, error: oauthError }, 400);
+        if (!code) return err('code required', 400);
+        try {
+          const result = await exchangeCode(env, code);
+          return json({ ok: true, message: 'Twitch autorisiert', expires_at: new Date(result.expires_at).toISOString() });
+        } catch (e) {
+          return err(e.message, 400);
+        }
+      }
+      if (path === '/api/twitch/auth/status' && method === 'GET') {
+        return json(await getUserAuthStatus(env));
+      }
+
+      // ── Manuelles Abholen der Twitch-Clips (zusaetzlich zum Cron) ──
+      if (path === '/api/fetch-clips' && method === 'POST') {
+        const result = await fetchAndRegisterClips(env);
+        return json({ ok: true, ...result });
       }
 
       // ── Stats ──

@@ -37,9 +37,34 @@ async function fetchJson(url, opts = {}) {
   return res.json();
 }
 
-/** Quellvideo herunterladen */
+/** Quellvideo herunterladen (yt-dlp für Twitch-Clips, fetch für direkte MP4s) */
 async function downloadSource(location) {
   const local = path.join(WORK_DIR, `source_${Date.now()}.mp4`);
+
+  if (location.includes('twitch.tv')) {
+    // Twitch-Clip: yt-dlp erkennt die Clip-Seite und liefert einen echten MP4-Container
+    execFileSync('yt-dlp', [
+      '-f', 'best[ext=mp4]/best',
+      '--merge-output-format', 'mp4',
+      '--no-playlist',
+      '--no-part',
+      '--retries', '3',
+      '--output', local,
+      location,
+    ], { stdio: 'pipe', maxBuffer: 200 * 1024 * 1024 });
+
+    if (!fs.existsSync(local)) throw new Error(`yt-dlp hat keine Datei erzeugt: ${local}`);
+    const stat = fs.statSync(local);
+    if (stat.size < 10_000) throw new Error(`Download zu klein (${stat.size} Bytes) – vermutlich HTML-Fehler`);
+
+    // MP4-Signatur prüfen: Bytes 4-8 müssen "ftyp" sein
+    const head = fs.readFileSync(local).subarray(0, 12);
+    if (head.length < 12 || head.toString('ascii', 4, 8) !== 'ftyp') {
+      throw new Error(`Heruntergeladene Datei ist kein MP4 (Header: ${head.toString('ascii', 0, 12)})`);
+    }
+    return local;
+  }
+
   const res = await fetch(location);
   if (!res.ok) throw new Error(`source download ${location} → ${res.status}`);
   const buf = await res.arrayBuffer();

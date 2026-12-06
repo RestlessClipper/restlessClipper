@@ -14,6 +14,8 @@ jobs:
         with: { node-version: 20 }
       - name: ffmpeg installieren
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: yt-dlp installieren (aktuelle Version)
+        run: pip install -U yt-dlp && yt-dlp --version
       - name: Render ausführen
         run: node scripts/render_clip.mjs
         env:
