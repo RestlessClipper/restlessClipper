@@ -75,7 +75,9 @@ async function downloadSource(location) {
 /** Führt ffmpeg-Schnitt aus (9:16, H.264, AAC) */
 async function renderClip(sourcePath, startSec, endSec, outPath) {
   const dur = endSec - startSec;
-  const vf = `scale=1080:1920:force_original_aspect_ratio=cover,crop=1080:1920,fps=30`;
+  // 'increase' + crop ergibt "cover"-Verhalten: Bild füllt 9:16, Überstand wird abgeschnitten.
+  // Hinweis: 'cover' ist KEIN gültiger ffmpeg-Wert (nur disable|decrease|increase).
+  const vf = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30`;
 
   const args = [
     '-y',

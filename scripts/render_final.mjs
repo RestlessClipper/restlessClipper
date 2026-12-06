@@ -44,10 +44,10 @@ function buildFilterComplex(cropTrackJson, hasSubtitles, hasMusic) {
     if (c) {
       parts.push(`[0:v]crop=${c.width}:${c.height}:${c.x}:${c.y},scale=1080:1920:flags=lanczos[v]`);
     } else {
-      parts.push(`[0:v]scale=1080:1920:force_original_aspect_ratio=cover,crop=1080:1920[v]`);
+      parts.push(`[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920[v]`);
     }
   } else {
-    parts.push(`[0:v]scale=1080:1920:force_original_aspect_ratio=cover,crop=1080:1920[v]`);
+    parts.push(`[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920[v]`);
   }
 
   // 2) Untertitel overlay (ASS)
