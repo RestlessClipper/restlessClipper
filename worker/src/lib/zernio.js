@@ -12,7 +12,7 @@ import { all, get, run, log } from './db.js';
  * API-Key kommt ausschließlich aus Wrangler-Secrets (ZERNIO_API_KEY).
  */
 function zernioBase(env) {
-  return env.ZERNIO_API_BASE || 'https://api.zernio.com/v1';
+  return env.ZERNIO_API_BASE || 'https://zernio.com/api/v1';
 }
 
 function zernioHeaders(env) {
@@ -42,7 +42,7 @@ export async function zernioPresign(env, { filename, contentType, size }) {
   if (!res.ok) {
     const text = await res.text();
     await log(env, 'error', 'zernio', `Presign fehlgeschlagen ${res.status}`, null, text.slice(0, 500));
-    throw new Error(`Zernio Presign Fehler ${res.status}`);
+    throw new Error(`Zernio Presign Fehler ${res.status}: ${text.slice(0, 300)}`);
   }
   return res.json();
 }

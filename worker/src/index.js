@@ -780,6 +780,15 @@ export default {
         const result = await zernioPresign(env, { filename, contentType });
         return json(result);
       }
+      // Diagnose: zeigt, welche Zernio-URL/Header benutzt werden (ohne Secrets)
+      if (path === '/api/zernio/debug' && method === 'GET') {
+        return json({
+          base: env.ZERNIO_API_BASE || 'https://zernio.com/api/v1',
+          hasKey: Boolean(env.ZERNIO_API_KEY),
+          keyPrefix: env.ZERNIO_API_KEY ? env.ZERNIO_API_KEY.slice(0, 3) : null,
+          keyLength: env.ZERNIO_API_KEY ? env.ZERNIO_API_KEY.length : 0,
+        });
+      }
 
       // ── Hype-Detection (Phase 3) ──
       if (path === '/api/hype-detect' && method === 'GET') {

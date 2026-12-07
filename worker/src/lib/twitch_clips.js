@@ -6,6 +6,7 @@
 // ===========================================================================
 
 import { all, get, run } from './db.js';
+import { pickLayout } from './layout.js';
 
 const HELIX_BASE = 'https://api.twitch.tv/helix';
 
@@ -163,24 +164,25 @@ export async function fetchAndRegisterClips(env) {
         // Bereits registriert?
         const existing = await get(env, `SELECT id FROM video_sources WHERE location = ?`, [c.video_url]);
         if (existing) {
-          console.log('[twitch_clips] Bereits registriert:', sourceUrl);
+          console.log('[twitch_clips] Bereits registriert:', c.video_url);
           continue;
         }
 
         // Quelle anlegen
-        console.log('[twitch_clips] Erstelle Quelle für:', sourceUrl);
+        console.log('[twitch_clips] Erstelle Quelle für:', c.video_url);
         await run(env,
           `INSERT INTO video_sources
              (streamer_id, kind, location, duration_seconds, permission_ref, notes, verified_at, created_at)
            VALUES (?, 'streamer_file', ?, ?, 'twitch_clip_api', ?, datetime('now'), datetime('now'))`,
-          [login, sourceUrl, c.duration || 30, `Twitch Clip: ${c.title} (${c.id})`]
+          [login, c.video_url, c.duration || 30, `Twitch Clip: ${c.title} (${c.id})`]
         );
 
-        // Clip-Kandidat für Rendering anlegen
+        // Clip-Kandidat für Rendering anlegen (Kategorie + Layout mitspeichern)
+        const layout = pickLayout(c.game_name);
         await run(env,
-          `INSERT INTO clips (event_id, streamer_id, status, duration_seconds, source_url, subtitle_style)
-           VALUES (NULL, ?, 'candidate', ?, ?, 'word_pop')`,
-          [login, c.duration || 30, sourceUrl, 'word_pop']
+          `INSERT INTO clips (event_id, streamer_id, status, duration_seconds, source_url, subtitle_style, game_name, layout)
+           VALUES (NULL, ?, 'candidate', ?, ?, 'word_pop', ?, ?)`,
+          [login, c.duration || 30, c.video_url, c.game_name || null, layout]
         );
 
         registered++;

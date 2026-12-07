@@ -73,11 +73,16 @@ async function downloadSource(location) {
 }
 
 /** Führt ffmpeg-Schnitt aus (9:16, H.264, AAC) */
-async function renderClip(sourcePath, startSec, endSec, outPath) {
+async function renderClip(sourcePath, startSec, endSec, outPath, layout) {
   const dur = endSec - startSec;
   // 'increase' + crop ergibt "cover"-Verhalten: Bild füllt 9:16, Überstand wird abgeschnitten.
   // Hinweis: 'cover' ist KEIN gültiger ffmpeg-Wert (nur disable|decrease|increase).
-  const vf = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30`;
+  let vf;
+  if (layout === 'facecam') {
+    vf = `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30`;
+  } else {
+    vf = `scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,fps=30`;
+  }
 
   const args = [
     '-y',
@@ -164,12 +169,12 @@ export async function run() {
 
       const sourcePath = await downloadSource(sources[0].location);
 
-      // Rendern
+      // Rendern (layout aus Clip-DB übergeben)
       const outPath = path.join(WORK_DIR, `clip_${clip.id}.mp4`);
       const startSec = Math.max(0, (sources[0].duration_seconds || 60) / 2 - clip.duration_seconds / 2);
       const endSec = startSec + clip.duration_seconds;
 
-      await renderClip(sourcePath, startSec, endSec, outPath);
+      await renderClip(sourcePath, startSec, endSec, outPath, clip.layout || 'split');
 
       // Zu Zernio hochladen
       const mediaUrl = await uploadToZernio(outPath);

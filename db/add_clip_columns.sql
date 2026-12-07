@@ -1,0 +1,2 @@
+ALTER TABLE clips ADD COLUMN game_name TEXT;
+ALTER TABLE clips ADD COLUMN layout TEXT DEFAULT 'split';
