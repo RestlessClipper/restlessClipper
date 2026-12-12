@@ -51,11 +51,14 @@ export async function getAppToken(env) {
   });
   if (!res.ok) throw new Error(`Twitch App-Token Fehler ${res.status}`);
   const data = await res.json();
+  // Twitch liefert das Token als access_token (nicht token) – wie in twitch_auth.js
+  const token = data.access_token || data.token;
+  if (!token) throw new Error('Twitch App-Token Antwort ohne access_token');
   const expiresAt = now + (data.expires_in || 3600) * 1000;
   await run(env, `INSERT INTO settings (key, value, updated_at) VALUES ('twitch.app_token', ?, datetime('now'))
                   ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    [JSON.stringify({ token: data.token, expires_at: expiresAt })]);
-  return { token: data.token, clientId };
+    [JSON.stringify({ token, expires_at: expiresAt })]);
+  return { token, clientId };
 }
 
 /** Helix-GET mit einem 401-Retry: bei abgelaufenem Cache-Token Cache loeschen, frisches Token holen, einmal wiederholen. */
