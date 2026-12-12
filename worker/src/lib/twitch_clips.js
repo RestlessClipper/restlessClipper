@@ -32,7 +32,11 @@ export async function getAppToken(env) {
   if (cached && cached.value) {
     try {
       const data = JSON.parse(cached.value);
-      if (data.expires_at > now + 60_000) return { token: data.token, clientId: env.TWITCH_CLIENT_ID };
+      // Plausibilitaet: Twitch-App-Tokens laufen weit vor +31 Tagen ab. Ein
+      // expires_at in ferner Zukunft deutet auf einen veralteten/seedierten
+      // Cache-Eintrag hin -> nicht blind wiederverwenden.
+      const plausible = data.expires_at > now + 60_000 && data.expires_at <= now + 31 * 24 * 60 * 60 * 1000;
+      if (data.token && plausible) return { token: data.token, clientId: env.TWITCH_CLIENT_ID };
     } catch { /* falls JSON kaputt, neu laden */ }
   }
 
@@ -54,15 +58,25 @@ export async function getAppToken(env) {
   return { token: data.token, clientId };
 }
 
+/** Helix-GET mit einem 401-Retry: bei abgelaufenem Cache-Token Cache loeschen, frisches Token holen, einmal wiederholen. */
+async function helixGet(env, url) {
+  let { token, clientId } = await getAppToken(env);
+  const headers = () => ({ 'Authorization': `Bearer ${token}`, 'Client-Id': clientId });
+  let res = await fetch(url, { headers: headers() });
+  if (res.status === 401) {
+    await run(env, `DELETE FROM settings WHERE key = 'twitch.app_token'`, []);
+    ({ token, clientId } = await getAppToken(env));
+    res = await fetch(url, { headers: headers() });
+  }
+  return res;
+}
+
 /** Löst einen Twitch-Login-Namen in die numerische User-ID auf. */
 export async function resolveBroadcasterId(env, login) {
   const cached = await get(env, `SELECT external_id FROM streamers WHERE id = ?`, [login]);
   if (cached?.external_id) return cached.external_id;
 
-  const { token, clientId } = await getAppToken(env);
-  const res = await fetch(`${HELIX_BASE}/users?login=${encodeURIComponent(login)}`, {
-    headers: { 'Authorization': `Bearer ${token}`, 'Client-Id': clientId },
-  });
+  const res = await helixGet(env, `${HELIX_BASE}/users?login=${encodeURIComponent(login)}`);
   if (!res.ok) throw new Error(`Twitch Users API ${res.status}`);
   const data = await res.json();
   const user = data.data?.[0];
@@ -78,7 +92,6 @@ export async function resolveBroadcasterId(env, login) {
  * @returns {Array<{id, title, video_url, created_at, duration, view_count, game_name, thumbnail_url}>}
  */
 export async function getClipsForStreamer(env, login, limit = 5) {
-  const { token, clientId } = await getAppToken(env);
   const broadcasterId = await resolveBroadcasterId(env, login);
 
   const url = new URL(`${HELIX_BASE}/clips`);
@@ -86,9 +99,7 @@ export async function getClipsForStreamer(env, login, limit = 5) {
   url.searchParams.set('first', String(Math.min(limit, 100)));
   url.searchParams.set('started_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString());
 
-  const res = await fetch(url.toString(), {
-    headers: { 'Authorization': `Bearer ${token}`, 'Client-Id': clientId },
-  });
+  const res = await helixGet(env, url.toString());
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`Twitch Clips API ${res.status}: ${text.slice(0, 200)}`);
@@ -138,6 +149,8 @@ export async function fetchAndRegisterClips(env) {
   let registered = 0;
   let totalClips = 0;
   let candidates = 0;
+  let failures = 0;
+  let lastError = null;
 
   for (const login of GERMAN_STREAMERS) {
     try {
@@ -190,9 +203,11 @@ export async function fetchAndRegisterClips(env) {
         console.log('[twitch_clips] Neuer Clip:', c.id, c.title);
       }
     } catch (e) {
+      failures++;
+      lastError = `${login}: ${e.message}`.slice(0, 300);
       console.error(`Fehler bei Streamer ${login}: ${e.message}`);
     }
   }
 
-  return { registered, clips: totalClips, candidates };
+  return { registered, clips: totalClips, candidates, failures, lastError };
 }

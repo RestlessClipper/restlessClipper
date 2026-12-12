@@ -476,9 +476,17 @@ async function getStats(env) {
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
+const SENSITIVE_SETTING = /(token|secret|api_?key|password|credential)/i;
+
 async function getSettings(env) {
   const { results } = await all(env, `SELECT * FROM settings ORDER BY key`);
-  return json({ settings: results });
+  // Secrets niemals ueber die API ausliefern (App-/User-Tokens etc. maskieren)
+  const settings = (results || []).map((row) =>
+    SENSITIVE_SETTING.test(row.key)
+      ? { ...row, value: null, redacted: true }
+      : row
+  );
+  return json({ settings });
 }
 
 // ---------------------------------------------------------------------------
