@@ -54,7 +54,7 @@ export async function getAppToken(env) {
   const expiresAt = now + (data.expires_in || 3600) * 1000;
   await run(env, `INSERT INTO settings (key, value, updated_at) VALUES ('twitch.app_token', ?, datetime('now'))
                   ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    [JSON.stringify({ token: data.token, expires_at })]);
+    [JSON.stringify({ token: data.token, expires_at: expiresAt })]);
   return { token: data.token, clientId };
 }
 
