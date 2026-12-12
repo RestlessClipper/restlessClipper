@@ -141,7 +141,7 @@ async function uploadToZernio(filePath) {
 /** Clip-Status in der Worker-API aktualisieren */
 async function updateClipStatus(clipId, status, storageKey = null) {
   const body = { status };
-  if (storageKey) body.storageKey = storageKey;
+  if (storageKey) body.storage_key = storageKey;
 
   const res = await fetch(`${API_BASE}/api/clips/${clipId}`, {
     method: 'PATCH',
@@ -163,15 +163,21 @@ export async function run() {
   for (const clip of clips) {
     log(`Rendere Clip ${clip.id} (${clip.duration_seconds}s)`);
     try {
-      // Quellvideo laden (erste autorisierte Quelle des Streamers)
+      // Quellvideo laden: bevorzugt die clip-eigene source_url (Twitch-Clip),
+      // sonst erste autorisierte Quelle des Streamers
       const { sources } = await fetchJson(`${API_BASE}/api/sources?streamer_id=${encodeURIComponent(clip.streamer_id)}`);
-      if (!sources.length) throw new Error('Keine autorisierte Quelle');
+      const fallbackSource = sources[0] || null;
+      if (!clip.source_url && !fallbackSource) throw new Error('Keine autorisierte Quelle');
 
-      const sourcePath = await downloadSource(sources[0].location);
+      const sourceLocation = clip.source_url || fallbackSource.location;
+      const sourceDuration = clip.source_url
+        ? (clip.duration_seconds || 60)
+        : (fallbackSource.duration_seconds || 60);
+      const sourcePath = await downloadSource(sourceLocation);
 
       // Rendern (layout aus Clip-DB übergeben)
       const outPath = path.join(WORK_DIR, `clip_${clip.id}.mp4`);
-      const startSec = Math.max(0, (sources[0].duration_seconds || 60) / 2 - clip.duration_seconds / 2);
+      const startSec = Math.max(0, sourceDuration / 2 - clip.duration_seconds / 2);
       const endSec = startSec + clip.duration_seconds;
 
       await renderClip(sourcePath, startSec, endSec, outPath, clip.layout || 'split');

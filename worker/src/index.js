@@ -181,12 +181,18 @@ async function getSources(env, streamerId = null) {
 
 async function patchClip(env, clipId, body) {
   const allowed = ['status', 'storage_key', 'duration_seconds', 'qc_passed', 'qc_report', 'subtitle_style'];
+  // Aliase akzeptieren (ältere Render-Skripte sendeten camelCase)
+  const normalized = { ...body };
+  if (normalized.storage_key === undefined && normalized.storageKey !== undefined) {
+    normalized.storage_key = normalized.storageKey;
+  }
+  delete normalized.storageKey;
   const sets = [];
   const params = [];
-  for (const k of Object.keys(body)) {
+  for (const k of Object.keys(normalized)) {
     if (!allowed.includes(k)) continue;
     sets.push(`${k} = ?`);
-    params.push(body[k]);
+    params.push(normalized[k]);
   }
   if (!sets.length) return err('no valid fields', 400);
   sets.push("updated_at = datetime('now')");

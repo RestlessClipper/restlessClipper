@@ -76,17 +76,21 @@ node --test src/lib/*.test.js
 
 ## Offene Punkte
 
-1. D1-Migration lokal und/oder remote ausführen.
-2. Prüfen, ob `layout` tatsächlich durch den finalen FFmpeg-Render verwendet wird.
-3. Verifizieren, dass die Clip-Kandidaten nach dem Render Status und Pfad korrekt aktualisieren.
-4. Zernio mit gültigem Secret testen:
+1. D1-Migration **remote** ausführen (lokal verifiziert: `game_name` cid 16, `layout` cid 17 DEFAULT 'split', `source_url` cid 18):
+   ```powershell
+   npx wrangler d1 execute gta-clipping --remote --file=./db/add_clip_columns.sql
+   npx wrangler d1 execute gta-clipping --remote --file=./db/add_source_url.sql
+   ```
+2. ~~`layout` im FFmpeg-Render prüfen~~ Erledigt: `render_clip.mjs` nutzt `clip.layout` (facecam=cover, sonst letterbox).
+3. ~~Status/Pfad nach Render verifizieren~~ Erledigt + Bugfix: `render_clip.mjs` sendet jetzt `storage_key` (vorher `storageKey`, wurde von `patchClip` still verworfen); `patchClip` akzeptiert `storageKey` als Alias. Außerdem nutzt der Render bevorzugt `clip.source_url` statt `sources[0]`.
+4. Zernio mit gültigem Secret testen (Nutzer trägt Secret selbst ein, nie in Chat/Code):
    - `/api/zernio/debug`
    - Presign
    - Upload
    - Post-Erstellung
-5. `.github/workflows/chat_collector.yml` anlegen oder vorhandene Workflows vervollständigen.
-6. Root-`package.json` korrigieren, damit `npm test` die Worker-Tests ausführt.
-7. Aktuelle Änderungen testen und committen.
+5. ~~`.github/workflows/chat_collector.yml`~~ Erledigt (alle 5 Min, `WORKER_API_BASE`-Secret).
+6. ~~Root-`package.json` korrigieren~~ Erledigt: `npm test` → `node --test worker/src/lib/*.test.js`.
+7. Commits: `3af0114` lokal; **Push zu origin/main steht noch aus** (danach `main` deployen/aktualisieren).
 
 ## Wichtige Befehle
 
