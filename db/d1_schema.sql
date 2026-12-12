@@ -143,7 +143,11 @@ CREATE TABLE IF NOT EXISTS clips (
   dedupe_audio_fp   TEXT,
   subtitle_style    TEXT,
   created_at        TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at        TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at        TEXT NOT NULL DEFAULT (datetime('now')),
+  source_url        TEXT,                   -- direkte Clip-URL (z.B. Twitch-Clip-MP4)
+  game_name         TEXT,                   -- Twitch-Kategorie des Clips
+  layout            TEXT DEFAULT 'split',   -- 'facecam' | 'split' (siehe lib/layout.js)
+  facecam_box       TEXT                    -- erkannte Facecam-Position (JSON)
 );
 CREATE INDEX IF NOT EXISTS idx_clips_status ON clips(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_clips_streamer ON clips(streamer_id, created_at);
