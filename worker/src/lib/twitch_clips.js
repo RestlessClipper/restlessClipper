@@ -111,19 +111,43 @@ export async function getClipsForStreamer(env, login, limit = 5) {
 
   return (data.data || [])
     .map((c) => {
-      const videoUrl = c.thumbnail_url ? c.thumbnail_url.replace('-preview-480x272.jpg', '.mp4') : null;
+      // Primaer die Clip-Seite aus Helix (`url`) nutzen – yt-dlp laedt sie direkt.
+      // Die fruehere Thumbnail->MP4-Ersetzung passt aufs neue Thumbnail-Format
+      // (…/landscape/thumb/thumb-0000000000-480x272.jpg) nicht mehr und lieferte JPGs.
+      const derivedMp4 = c.thumbnail_url
+        ? c.thumbnail_url
+            .replace(/-preview-\d+x\d+\.jpg$/, '.mp4')
+            .replace(/\/thumb\/thumb-\d+-\d+x\d+\.jpg$/, '.mp4')
+        : null;
       return {
         id: c.id,
         title: c.title,
-        video_url: videoUrl,
+        video_url: c.url || derivedMp4,
         created_at: c.created_at,
         duration: c.duration || 30,
         view_count: c.view_count || 0,
+        game_id: c.game_id || null,
         game_name: c.game_name || '',
         thumbnail_url: c.thumbnail_url,
       };
     })
     .sort((a, b) => b.view_count - a.view_count);
+}
+
+/** Kategorie-Name zu einer game_id (Helix /games), mit Cache pro Lauf. Gibt '' zurueck, wenn unbekannt. */
+async function lookupGameName(env, gameId, cache) {
+  if (!gameId) return '';
+  if (cache.has(gameId)) return cache.get(gameId);
+  let name = '';
+  try {
+    const res = await helixGet(env, `${HELIX_BASE}/games?id=${encodeURIComponent(gameId)}`);
+    if (res.ok) {
+      const data = await res.json();
+      name = data.data?.[0]?.name || '';
+    }
+  } catch { /* Name ist nur fuer Layout-Auswahl, Fehler nicht kritisch */ }
+  cache.set(gameId, name);
+  return name;
 }
 
 /**
@@ -154,6 +178,7 @@ export async function fetchAndRegisterClips(env) {
   let candidates = 0;
   let failures = 0;
   let lastError = null;
+  const gameNameCache = new Map();
 
   for (const login of GERMAN_STREAMERS) {
     try {
@@ -194,11 +219,13 @@ export async function fetchAndRegisterClips(env) {
         );
 
         // Clip-Kandidat für Rendering anlegen (Kategorie + Layout mitspeichern)
-        const layout = pickLayout(c.game_name);
+        // Helix-Clips liefern primaer game_id; game_name notfalls per Lookup nachladen.
+        const gameName = c.game_name || await lookupGameName(env, c.game_id, gameNameCache);
+        const layout = pickLayout(gameName);
         await run(env,
           `INSERT INTO clips (event_id, streamer_id, status, duration_seconds, source_url, subtitle_style, game_name, layout)
            VALUES (NULL, ?, 'candidate', ?, ?, 'word_pop', ?, ?)`,
-          [login, c.duration || 30, c.video_url, c.game_name || null, layout]
+          [login, c.duration || 30, c.video_url, gameName || null, layout]
         );
 
         registered++;
