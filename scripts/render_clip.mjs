@@ -153,8 +153,20 @@ async function updateClipStatus(clipId, status, storageKey = null) {
 }
 
 export async function run() {
-  // 1) Kandidaten holen
-  const { clips } = await fetchJson(`${API_BASE}/api/clips?status=candidate&limit=5`);
+  // 1) Kandidaten holen (optional nur ein bestimmter Clip via CLIP_ID)
+  const onlyId = process.env.CLIP_ID ? Number(process.env.CLIP_ID) : null;
+  let clips;
+  if (onlyId) {
+    const { clip } = await fetchJson(`${API_BASE}/api/clips/${onlyId}`);
+    if (!clip) throw new Error(`Clip ${onlyId} nicht gefunden`);
+    if (clip.status !== 'candidate') {
+      log(`Clip ${onlyId} hat Status ${clip.status}, kein Render`);
+      return;
+    }
+    clips = [clip];
+  } else {
+    ({ clips } = await fetchJson(`${API_BASE}/api/clips?status=candidate&limit=5`));
+  }
   if (!clips.length) {
     log('Keine Clips zum Rendern');
     return;
