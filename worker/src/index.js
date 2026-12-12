@@ -803,6 +803,7 @@ export default {
           hasKey: Boolean(env.ZERNIO_API_KEY),
           keyPrefix: env.ZERNIO_API_KEY ? env.ZERNIO_API_KEY.slice(0, 3) : null,
           keyLength: env.ZERNIO_API_KEY ? env.ZERNIO_API_KEY.length : 0,
+          hasTiktokAccountId: Boolean(env.ZERNIO_TIKTOK_ACCOUNT_ID),
         });
       }
 
