@@ -191,6 +191,11 @@ CREATE TABLE IF NOT EXISTS publishing_jobs (
   attempts          INTEGER NOT NULL DEFAULT 0,
   last_error        TEXT,
   scheduled_for     TEXT,
+  caption           TEXT,
+  hashtags          TEXT,                   -- JSON-Array
+  tiktok_settings   TEXT,                   -- JSON (Consent-Flags nie voreinstellen!)
+  zernio_post_id    TEXT,
+  media_url         TEXT,
   created_at        TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at        TEXT NOT NULL DEFAULT (datetime('now'))
 );

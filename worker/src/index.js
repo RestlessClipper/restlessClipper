@@ -444,7 +444,8 @@ async function handleCron(scheduled, env, ctx) {
 }
 
 async function createJob(env, body) {
-  const { clip_id, mode = 'A', post_mode = 'draft', idempotency_key } = body || {};
+  const { clip_id, mode = 'A', post_mode = 'draft', idempotency_key, caption = null, hashtags = null } = body || {};
+  const tiktok_settings = (body || {}).tiktok_settings ?? (body || {}).tiktokSettings ?? null;
   if (!clip_id || !idempotency_key) return err('clip_id and idempotency_key required');
 
   // Rechte prüfen BEVOR ein Publish-Job erstellt wird
@@ -454,9 +455,10 @@ async function createJob(env, body) {
   const rights = await checkRight(env, clip.streamer_id, 'publish');
   if (!rights.allowed) return err(`publishing not allowed: ${rights.reason}`, 403, rights.reason);
 
-  await run(env, `INSERT INTO publishing_jobs (clip_id, mode, post_mode, idempotency_key, status)
-                   VALUES (?, ?, ?, ?, 'queued')`,
-                   [clip_id, mode, post_mode, idempotency_key]);
+  const asJson = (v) => (v == null ? null : (typeof v === 'string' ? v : JSON.stringify(v)));
+  await run(env, `INSERT INTO publishing_jobs (clip_id, mode, post_mode, idempotency_key, status, caption, hashtags, tiktok_settings)
+                   VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)`,
+                   [clip_id, mode, post_mode, idempotency_key, caption, asJson(hashtags), asJson(tiktok_settings)]);
   return json({ ok: true, idempotency_key }, 201);
 }
 

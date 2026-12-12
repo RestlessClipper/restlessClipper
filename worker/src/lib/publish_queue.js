@@ -88,20 +88,22 @@ export async function processPublishingQueue(env, options = {}) {
         dryRun: false,
       });
 
+      const postId = post.post_id || post.id || null;
+      if (!postId) throw new Error('Zernio-Antwort ohne Post-ID');
       await updatePublishingJob(env, job.id, {
         status: 'posted',
-        zernio_post_id: post.post_id,
+        zernio_post_id: postId,
       });
       await storeZernioPost(env, {
         jobId: job.id,
-        zernioPostId: post.post_id,
+        zernioPostId: postId,
         mediaUrl: job.storage_key,
         status: post.status || 'queued',
         privacyLevel: post.privacy_level || null,
         rawResponse: post,
       });
       succeeded++;
-      await log(env, 'info', 'publish_queue', `Job ${job.id} veröffentlicht: ${post.post_id}`);
+      await log(env, 'info', 'publish_queue', `Job ${job.id} veröffentlicht: ${postId}`);
     } catch (e) {
       const attempts = (job.attempts || 0) + 1;
       const isCapacity = /capacity|at capacity|rate.?limit|429/i.test(e.message || '');

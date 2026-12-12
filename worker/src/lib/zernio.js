@@ -115,7 +115,7 @@ export async function zernioCreatePost(env, job) {
   if (!res.ok) {
     const text = await res.text();
     await log(env, 'error', 'zernio', `Post fehlgeschlagen ${res.status}`, null, text.slice(0, 500));
-    throw new Error(`Zernio Post Fehler ${res.status}`);
+    throw new Error(`Zernio Post Fehler ${res.status}: ${text.slice(0, 300)}`);
   }
   return res.json();
 }
@@ -152,11 +152,12 @@ export function requireTiktokConsent(tiktokSettings = {}) {
 /**
  * Speichert einen Publishing-Job und gibt die Job-ID zurück.
  */
-export async function createPublishingJob(env, { clipId, idempotencyKey, mode = 'A', postMode = 'draft', scheduledFor }) {
+export async function createPublishingJob(env, { clipId, idempotencyKey, mode = 'A', postMode = 'draft', scheduledFor, caption = null, hashtags = null, tiktokSettings = null }) {
+  const asJson = (v) => (v == null ? null : (typeof v === 'string' ? v : JSON.stringify(v)));
   const res = await run(env,
-    `INSERT INTO publishing_jobs (clip_id, mode, post_mode, idempotency_key, status, scheduled_for)
-     VALUES (?, ?, ?, ?, 'queued', ?)`,
-    [clipId, mode, postMode, idempotencyKey, scheduledFor || null]
+    `INSERT INTO publishing_jobs (clip_id, mode, post_mode, idempotency_key, status, scheduled_for, caption, hashtags, tiktok_settings)
+     VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?)`,
+    [clipId, mode, postMode, idempotencyKey, scheduledFor || null, caption, asJson(hashtags), asJson(tiktokSettings)]
   );
   return res.meta.last_row_id;
 }
@@ -164,12 +165,13 @@ export async function createPublishingJob(env, { clipId, idempotencyKey, mode = 
 /**
  * Aktualisiert den Status eines Publishing-Jobs.
  */
-export async function updatePublishingJob(env, jobId, { status, zernioPostId, error, mediaUrl }) {
+export async function updatePublishingJob(env, jobId, { status, zernioPostId, error, mediaUrl, attempts }) {
   const sets = ['status = ?', 'updated_at = datetime(\'now\')'];
   const params = [status];
   if (zernioPostId !== undefined) { sets.push('zernio_post_id = ?'); params.push(zernioPostId); }
   if (error !== undefined) { sets.push('last_error = ?'); params.push(error); }
   if (mediaUrl !== undefined) { sets.push('media_url = ?'); params.push(mediaUrl); }
+  if (attempts !== undefined) { sets.push('attempts = ?'); params.push(attempts); }
   params.push(jobId);
   await run(env, `UPDATE publishing_jobs SET ${sets.join(', ')} WHERE id = ?`, params);
 }
