@@ -102,6 +102,20 @@ test('Viral-Captions: Phrase bleibt stehen, mittig an der Naht, Highlight wander
   assert.ok(dialogues[2].includes('0:00:01.15'), 'Phrase bleibt mind. 1.15s stehen (nicht so schnell weg)');
 });
 
+test('Viral-Captions: Events ueberlappen nie (auch bei schnellem Sprechen)', () => {
+  const t = (hms) => { const [h, m, s] = hms.split(':').map(Number); return h * 3600 + m * 60 + s; };
+  const words = [];
+  let now = 0;
+  for (let i = 0; i < 12; i++) { words.push({ start: now, end: now + 0.18, word: `W${i}` }); now += 0.22; }
+  const ass = generateViralAssSubtitles(words);
+  const times = ass.split('\n').filter((l) => l.startsWith('Dialogue:'))
+    .map((l) => l.split(',').slice(1, 3).map(t));
+  for (let i = 1; i < times.length; i++) {
+    assert.ok(times[i][0] >= times[i - 1][1] - 1e-9, `Event ${i} ueberlappt das vorherige`);
+  }
+  assert.ok(!ass.includes('\\fad'), 'keine Fades (Referenz: harte Schnitte)');
+});
+
 test('generateAssSubtitles: erzeugt ASS-Header und Dialogue', () => {
   const cards = [
     { start: 0, end: 1.5, text: 'Hallo Welt', lines: ['Hallo Welt'], highlight_word_index: null },

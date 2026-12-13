@@ -223,18 +223,23 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
     else cur.push(w);
   }
 
-  const lines = [];
+  // Rohe Events sammeln (Highlight wandert wortweise durch die Phrase)
+  const raw = [];
   phrases.forEach((phrase, pi) => {
     const pStart = Number(phrase[0].start);
     const nextPhrase = phrases[pi + 1];
-    const hardEnd = nextPhrase ? Number(nextPhrase[0].start) - 0.05 : Infinity;
+    const hardEnd = nextPhrase ? Number(nextPhrase[0].start) - 0.08 : Infinity;
     // Phrase bleibt lesbar stehen: mind. 1.15s, max 2.4s, nie in die naechste Phrase laufen
     const pEnd = Math.min(
       Math.max(Number(phrase[phrase.length - 1].end), pStart + 1.15),
       hardEnd === Infinity ? pStart + 2.4 : Math.min(hardEnd, pStart + 2.4)
     );
     const phraseText = phrase.map((x) => x.word.trim().toUpperCase()).join(' ');
-    const fsTag = phraseText.length > 20 ? `{\\fs${Math.round(fontSize * 0.82)}}` : '';
+    // Einzeilig bleiben (kein Hochragen Richtung Banner): Schrift an Laenge anpassen
+    const fitSize = phraseText.length > 13
+      ? Math.max(72, Math.round(fontSize * 13 / phraseText.length))
+      : fontSize;
+    const fsTag = fitSize < fontSize ? `{\\fs${fitSize}}` : '';
 
     phrase.forEach((w, wi) => {
       const s = wi === 0 ? pStart : Math.max(pStart, Number(w.start) - 0.03);
@@ -244,18 +249,29 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
       } else {
         e = pEnd;
       }
-      if (e <= s) e = s + 0.3;
       const text = phrase
         .map((x, j) => {
           const t = x.word.trim().toUpperCase();
           return j === wi ? `{\\c${hl}&}${t}{\\c&H00FFFFFF&}` : t;
         })
         .join(' ');
-      lines.push(
-        `Dialogue: 0,${formatAssTime(s)},${formatAssTime(e)},Viral,,0,0,0,,{\\an5\\pos(540,${posY})\\fad(60,40)}${fsTag}${text}`
-      );
+      raw.push({ s, e, text, fsTag });
     });
   });
+
+  // Garantiert ueberlappungsfrei (Referenz-Prinzip: immer nur EIN Event sichtbar,
+  // harter Schnitt statt Fade): sequenziell klemmen, jedes Event beginnt fruehestens
+  // am Ende des vorherigen und dauert mind. 0.08s.
+  let prevEnd = 0;
+  for (const ev of raw) {
+    ev.s = Math.max(ev.s, prevEnd);
+    ev.e = Math.max(ev.e, ev.s + 0.08);
+    prevEnd = ev.e;
+  }
+
+  const lines = raw.map((ev) =>
+    `Dialogue: 0,${formatAssTime(ev.s)},${formatAssTime(ev.e)},Viral,,0,0,0,,{\\an5\\pos(540,${posY})}${ev.fsTag}${ev.text}`
+  );
 
   return header + lines.join('\n') + '\n';
 }
