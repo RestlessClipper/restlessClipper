@@ -32,11 +32,15 @@ const cards = buildSubtitleCards(words);
 let ass = STYLE === 'viral' ? generateViralAssSubtitles(words) : generateAssSubtitles(cards);
 
 if (HOOK_TEXT) {
-  // Zweiter Style (oben, Alignment 8 = oben mittig) + Dialogzeile voranstellen
-  const hookStyle = 'Style: Hook,Montserrat ExtraBold,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,0,2,40,40,240,1';
+  // Banner-Box an der Naht zwischen Facecam und Spiel (Referenz-Stil):
+  // weisser Kasten, schwarzer fetter Text, zentriert bei y=634 (Split-Naht 33%).
+  // Ohne HOOK_END dauerhaft sichtbar wie in den Referenzen.
+  const hookStyle = 'Style: Banner,Montserrat ExtraBold,58,&H00000000,&H000000FF,&H00FFFFFF,&H00000000,1,0,0,0,100,100,0,0,3,18,0,5,40,40,0,1';
   ass = ass.replace('\n[Events]', `\n${hookStyle}\n[Events]`);
-  const endFmt = `0:${String(Math.floor(HOOK_END / 60)).padStart(2, '0')}:${String(Math.floor(HOOK_END % 60)).padStart(2, '0')}.00`;
-  const dialogue = `Dialogue: 0,0:00:00.00,${endFmt},Hook,,0,0,0,,{\\an8}${HOOK_TEXT}`;
+  const endFmt = process.env.HOOK_END
+    ? `0:${String(Math.floor(HOOK_END / 60)).padStart(2, '0')}:${String(Math.floor(HOOK_END % 60)).padStart(2, '0')}.00`
+    : '9:59:59.00';
+  const dialogue = `Dialogue: 0,0:00:00.00,${endFmt},Banner,,0,0,0,,{\\an5\\pos(540,634)}${HOOK_TEXT}`;
   ass = ass.replace(/(Format: Layer[^\n]*\n)/, `$1${dialogue}\n`);
 }
 
