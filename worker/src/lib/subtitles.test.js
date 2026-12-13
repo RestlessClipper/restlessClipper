@@ -84,20 +84,22 @@ test('subtitleBox: zentriert', () => {
   assert.equal(box.height, 200);
 });
 
-test('Viral-Captions: ein Event pro Wort, gross geschrieben, Highlight, Safe-Margin', () => {
+test('Viral-Captions: Phrase bleibt stehen, mittig an der Naht, Highlight wandert', () => {
   const words = [
-    { start: 0, end: 0.4, word: 'Ich' },
-    { start: 0.4, end: 0.8, word: 'bin' },
-    { start: 0.8, end: 1.4, word: 'gehyped' },
+    { start: 0, end: 0.3, word: 'Ich' },
+    { start: 0.3, end: 0.6, word: 'bin' },
+    { start: 0.6, end: 0.9, word: 'gehyped' },
   ];
   const ass = generateViralAssSubtitles(words);
   const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
   assert.equal(dialogues.length, 3);
   assert.ok(ass.includes('Style: Viral,'));
-  assert.ok(ass.includes(',520,1'), 'MarginV 520 (oberhalb untere 20%)');
+  assert.ok(dialogues[0].includes('\\pos(540,900)'), 'zentriert an der Nahtstelle zwischen den Screens');
   assert.ok(dialogues[1].includes('BIN'), 'aktuelles Wort gross geschrieben');
   assert.ok(dialogues[1].includes('\\c&H002AD5E3&'), 'Highlight-Farbe (BGR) fuer aktuelles Wort');
-  assert.ok(dialogues[1].includes('ICH') && dialogues[1].includes('GEHYPED'), 'Kontextwoerter sichtbar');
+  assert.ok(dialogues[1].includes('ICH') && dialogues[1].includes('GEHYPED'), 'ganze Phrase sichtbar');
+  // Phrase endet erst bei >=1.15s (Mindest-Haltezeit), obwohl das letzte Wort bei 0.9 endet
+  assert.ok(dialogues[2].includes('0:00:01.15'), 'Phrase bleibt mind. 1.15s stehen (nicht so schnell weg)');
 });
 
 test('generateAssSubtitles: erzeugt ASS-Header und Dialogue', () => {

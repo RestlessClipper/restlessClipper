@@ -197,36 +197,64 @@ export function generateAssSubtitles(cards, cfg = DEFAULT_SUB_CONFIG) {
  * @returns {string} ASS-Datei-Inhalt
  */
 export function generateViralAssSubtitles(wordSegments, cfg = {}) {
-  const fontSize = cfg.font_size ?? 118;
-  const marginV = cfg.margin_v ?? 520;
+  const fontSize = cfg.font_size ?? 112;
   const font = cfg.font || 'Montserrat ExtraBold';
   const highlightRgb = String(cfg.highlight_color || '#e3d52a').replace('#', '');
   const toAssColor = (rgb) => `&H00${rgb.slice(4)}${rgb.slice(2, 4)}${rgb.slice(0, 2)}`.toUpperCase(); // RGB -> BGR
   const hl = toAssColor(highlightRgb);
+  // Position: mittig an der Nahtstelle zwischen Facecam (oben) und Spiel (unten).
+  // Bei 1920 Hoehe und Facecam-Anteil ~42% liegt die Naht bei ~800px; die Captions
+  // sitzen zentriert bei y=900 (knapp unterhalb der Naht, ueber dem Spiel).
+  const posY = cfg.pos_y ?? 900;
   const header =
     `[Script Info]\nTitle: GTA Clipping Viral\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n` +
     `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
-    `Style: Viral,${font},${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,10,4,2,40,40,${marginV},1\n\n` +
+    `Style: Viral,${font},${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,10,4,5,40,40,0,1\n\n` +
     `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
 
   const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
-  const lines = words.map((w, i) => {
-    const start = Number(w.start);
-    let end = Math.max(Number(w.end), start + 0.28);
-    const next = words[i + 1];
-    if (next && end > Number(next.start) - 0.02) end = Math.max(start + 0.12, Number(next.start) - 0.02);
-    const lo = Math.max(0, i - 1);
-    const hi = Math.min(words.length - 1, i + 1);
-    const text = words.slice(lo, hi + 1)
-      .map((x, j) => {
-        const t = x.word.trim().toUpperCase();
-        return (lo + j === i)
-          ? `{\\c${hl}&}${t}{\\c&H00FFFFFF&}`
-          : t;
-      })
-      .join(' ');
-    const fsTag = w.word.trim().length > 12 ? `{\\fs${Math.round(fontSize * 0.75)}}` : '';
-    return `Dialogue: 0,${formatAssTime(start)},${formatAssTime(end)},Viral,,0,0,0,,{\\an2\\fad(50,30)}${fsTag}${text}`;
+
+  // Phrasen bilden: max 3 Woerter, Bruch bei Pause >0.55s
+  const phrases = [];
+  for (const w of words) {
+    const cur = phrases[phrases.length - 1];
+    const gap = cur ? Number(w.start) - Number(cur[cur.length - 1].end) : 0;
+    if (!cur || cur.length >= 3 || gap > 0.55) phrases.push([w]);
+    else cur.push(w);
+  }
+
+  const lines = [];
+  phrases.forEach((phrase, pi) => {
+    const pStart = Number(phrase[0].start);
+    const nextPhrase = phrases[pi + 1];
+    const hardEnd = nextPhrase ? Number(nextPhrase[0].start) - 0.05 : Infinity;
+    // Phrase bleibt lesbar stehen: mind. 1.15s, max 2.4s, nie in die naechste Phrase laufen
+    const pEnd = Math.min(
+      Math.max(Number(phrase[phrase.length - 1].end), pStart + 1.15),
+      hardEnd === Infinity ? pStart + 2.4 : Math.min(hardEnd, pStart + 2.4)
+    );
+    const phraseText = phrase.map((x) => x.word.trim().toUpperCase()).join(' ');
+    const fsTag = phraseText.length > 20 ? `{\\fs${Math.round(fontSize * 0.82)}}` : '';
+
+    phrase.forEach((w, wi) => {
+      const s = wi === 0 ? pStart : Math.max(pStart, Number(w.start) - 0.03);
+      let e;
+      if (wi < phrase.length - 1) {
+        e = Math.min(pEnd, Math.max(s + 0.3, Number(phrase[wi + 1].start) - 0.02));
+      } else {
+        e = pEnd;
+      }
+      if (e <= s) e = s + 0.3;
+      const text = phrase
+        .map((x, j) => {
+          const t = x.word.trim().toUpperCase();
+          return j === wi ? `{\\c${hl}&}${t}{\\c&H00FFFFFF&}` : t;
+        })
+        .join(' ');
+      lines.push(
+        `Dialogue: 0,${formatAssTime(s)},${formatAssTime(e)},Viral,,0,0,0,,{\\an5\\pos(540,${posY})\\fad(60,40)}${fsTag}${text}`
+      );
+    });
   });
 
   return header + lines.join('\n') + '\n';
