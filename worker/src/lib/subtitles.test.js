@@ -94,7 +94,7 @@ test('Viral-Captions: Phrase bleibt stehen, mittig an der Naht, Highlight wander
   const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
   assert.equal(dialogues.length, 3);
   assert.ok(ass.includes('Style: Viral,'));
-  assert.ok(dialogues[0].includes('\\pos(540,900)'), 'zentriert an der Nahtstelle zwischen den Screens');
+  assert.ok(dialogues[0].includes('\\pos(540,920)'), 'zentriert unterhalb der Banner-Box an der Naht');
   assert.ok(dialogues[1].includes('BIN'), 'aktuelles Wort gross geschrieben');
   assert.ok(dialogues[1].includes('\\c&H002AD5E3&'), 'Highlight-Farbe (BGR) fuer aktuelles Wort');
   assert.ok(dialogues[1].includes('ICH') && dialogues[1].includes('GEHYPED'), 'ganze Phrase sichtbar');

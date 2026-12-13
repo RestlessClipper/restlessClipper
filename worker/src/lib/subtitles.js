@@ -197,19 +197,19 @@ export function generateAssSubtitles(cards, cfg = DEFAULT_SUB_CONFIG) {
  * @returns {string} ASS-Datei-Inhalt
  */
 export function generateViralAssSubtitles(wordSegments, cfg = {}) {
-  const fontSize = cfg.font_size ?? 112;
+  const fontSize = cfg.font_size ?? 124;
   const font = cfg.font || 'Montserrat ExtraBold';
   const highlightRgb = String(cfg.highlight_color || '#e3d52a').replace('#', '');
   const toAssColor = (rgb) => `&H00${rgb.slice(4)}${rgb.slice(2, 4)}${rgb.slice(0, 2)}`.toUpperCase(); // RGB -> BGR
   const hl = toAssColor(highlightRgb);
-  // Position: mittig an der Nahtstelle zwischen Facecam (oben) und Spiel (unten).
-  // Bei 1920 Hoehe und Facecam-Anteil ~42% liegt die Naht bei ~800px; die Captions
-  // sitzen zentriert bei y=900 (knapp unterhalb der Naht, ueber dem Spiel).
-  const posY = cfg.pos_y ?? 900;
+  // Position: unterhalb der Banner-Box an der Nahtstelle (Facecam oben ~33%,
+  // Naht bei ~634px). Captions zentriert bei y=920, mit Abstand zur Banner-Box,
+  // damit sich Banner und mehrzeilige Captions nicht ueberlappen.
+  const posY = cfg.pos_y ?? 920;
   const header =
     `[Script Info]\nTitle: GTA Clipping Viral\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n` +
     `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
-    `Style: Viral,${font},${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,10,4,5,40,40,0,1\n\n` +
+    `Style: Viral,${font},${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,1,0,0,100,100,0,0,1,10,4,5,40,40,0,1\n\n` +
     `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
 
   const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
