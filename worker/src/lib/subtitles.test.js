@@ -116,6 +116,21 @@ test('Viral-Captions: Events ueberlappen nie (auch bei schnellem Sprechen)', () 
   assert.ok(!ass.includes('\\fad'), 'keine Fades (Referenz: harte Schnitte)');
 });
 
+test('Viral single_word: ein Wort pro Event, weiss ohne Highlight-Tag, Position rechts der Mitte', () => {
+  const words = [
+    { start: 0, end: 0.4, word: 'Einfach' },
+    { start: 0.5, end: 1.0, word: 'machen!' },
+  ];
+  const ass = generateViralAssSubtitles(words, { single_word: true, font_size: 170, pos_x: 650, pos_y: 700 });
+  const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
+  assert.equal(dialogues.length, 2);
+  assert.ok(dialogues[0].includes('EINFACH'), 'einzelnes Wort gross');
+  assert.ok(dialogues[1].includes('MACHEN!'), 'naechstes Wort einzeln');
+  assert.ok(!dialogues[0].includes('\\c&H'), 'kein Farb-Highlight-Tag (alles weiss wie Referenz)');
+  assert.ok(dialogues[0].includes('\\pos(650,700)'), 'Position rechts der Mitte an der Naht');
+  assert.ok(ass.includes(',170,'), 'Schriftgroesse 170');
+});
+
 test('Ref-Captions: Satzzeile ueber der Naht, Satz-Schreibweise, Highlight, kein Overlap', () => {
   const words = [
     { start: 0, end: 0.3, word: 'Ich' },

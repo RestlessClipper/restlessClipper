@@ -207,6 +207,8 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
   // bei y=745 direkt unterhalb der Naht (634) - beide Elemente im Band um die Naht,
   // mit Abstand zueinander, damit nichts ueberlappt.
   const posY = cfg.pos_y ?? 745;
+  const posX = cfg.pos_x ?? 540;
+  const singleWord = cfg.single_word ?? false; // EINFACH-Stil: ein Wort pro Event, einfarbig weiss
   const header =
     `[Script Info]\nTitle: GTA Clipping Viral\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n` +
     `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
@@ -216,11 +218,12 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
   const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
 
   // Phrasen bilden: max 2 Woerter (Referenz: 1-2 grosse Woerter pro Einblendung), Bruch bei Pause >0.55s
+  // single_word: jedes Wort eigenes Event (EINFACH-Stil), kein Highlight, alles weiss
   const phrases = [];
   for (const w of words) {
     const cur = phrases[phrases.length - 1];
     const gap = cur ? Number(w.start) - Number(cur[cur.length - 1].end) : 0;
-    if (!cur || cur.length >= 2 || gap > 0.55) phrases.push([w]);
+    if (!cur || cur.length >= (singleWord ? 1 : 2) || gap > 0.55) phrases.push([w]);
     else cur.push(w);
   }
 
@@ -230,10 +233,12 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
     const pStart = Number(phrase[0].start);
     const nextPhrase = phrases[pi + 1];
     const hardEnd = nextPhrase ? Number(nextPhrase[0].start) - 0.08 : Infinity;
-    // Phrase bleibt lesbar stehen: mind. 1.15s, max 2.4s, nie in die naechste Phrase laufen
+    // Phrase bleibt lesbar stehen: mind. 1.15s (Einzelwort 0.85s), nie in die naechste Phrase laufen
+    const minHold = singleWord ? 0.85 : 1.15;
+    const maxHold = singleWord ? 1.6 : 2.4;
     const pEnd = Math.min(
-      Math.max(Number(phrase[phrase.length - 1].end), pStart + 1.15),
-      hardEnd === Infinity ? pStart + 2.4 : Math.min(hardEnd, pStart + 2.4)
+      Math.max(Number(phrase[phrase.length - 1].end), pStart + minHold),
+      hardEnd === Infinity ? pStart + maxHold : Math.min(hardEnd, pStart + maxHold)
     );
     const phraseText = phrase.map((x) => x.word.trim().toUpperCase()).join(' ');
     // Einzeilig bleiben (kein Hochragen Richtung Banner): Schrift an Laenge anpassen
@@ -250,12 +255,14 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
       } else {
         e = pEnd;
       }
-      const text = phrase
-        .map((x, j) => {
-          const t = x.word.trim().toUpperCase();
-          return j === wi ? `{\\c${hl}&}${t}{\\c&H00FFFFFF&}` : t;
-        })
-        .join(' ');
+      const text = singleWord
+        ? phrase[0].word.trim().toUpperCase()
+        : phrase
+            .map((x, j) => {
+              const t = x.word.trim().toUpperCase();
+              return j === wi ? `{\\c${hl}&}${t}{\\c&H00FFFFFF&}` : t;
+            })
+            .join(' ');
       raw.push({ s, e, text, fsTag });
     });
   });
@@ -271,7 +278,7 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
   }
 
   const lines = raw.map((ev) =>
-    `Dialogue: 0,${formatAssTime(ev.s)},${formatAssTime(ev.e)},Viral,,0,0,0,,{\\an5\\pos(540,${posY})}${ev.fsTag}${ev.text}`
+    `Dialogue: 0,${formatAssTime(ev.s)},${formatAssTime(ev.e)},Viral,,0,0,0,,{\\an5\\pos(${posX},${posY})}${ev.fsTag}${ev.text}`
   );
 
   return header + lines.join('\n') + '\n';
