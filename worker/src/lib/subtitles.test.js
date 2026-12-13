@@ -94,12 +94,12 @@ test('Viral-Captions: Phrase bleibt stehen, mittig an der Naht, Highlight wander
   const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
   assert.equal(dialogues.length, 3);
   assert.ok(ass.includes('Style: Viral,'));
-  assert.ok(dialogues[0].includes('\\pos(540,920)'), 'zentriert unterhalb der Banner-Box an der Naht');
+  assert.ok(dialogues[0].includes('\\pos(540,745)'), 'zentriert im Nahtband unterhalb der Banner-Box');
   assert.ok(dialogues[1].includes('BIN'), 'aktuelles Wort gross geschrieben');
   assert.ok(dialogues[1].includes('\\c&H002AD5E3&'), 'Highlight-Farbe (BGR) fuer aktuelles Wort');
-  assert.ok(dialogues[1].includes('ICH') && dialogues[1].includes('GEHYPED'), 'ganze Phrase sichtbar');
-  // Phrase endet erst bei >=1.15s (Mindest-Haltezeit), obwohl das letzte Wort bei 0.9 endet
-  assert.ok(dialogues[2].includes('0:00:01.15'), 'Phrase bleibt mind. 1.15s stehen (nicht so schnell weg)');
+  assert.ok(dialogues[1].includes('ICH') && dialogues[1].includes('BIN'), 'max. 2 Woerter pro Einblendung (Referenz)');
+  // Zweite Phrase (nur "gehyped") bleibt mind. 1.15s stehen: Start 0.6 -> Ende >=1.75
+  assert.ok(dialogues[2].includes('0:00:01.75'), 'Phrase bleibt stehen (nicht so schnell weg)');
 });
 
 test('Viral-Captions: Events ueberlappen nie (auch bei schnellem Sprechen)', () => {

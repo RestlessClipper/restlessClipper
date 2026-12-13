@@ -197,15 +197,16 @@ export function generateAssSubtitles(cards, cfg = DEFAULT_SUB_CONFIG) {
  * @returns {string} ASS-Datei-Inhalt
  */
 export function generateViralAssSubtitles(wordSegments, cfg = {}) {
-  const fontSize = cfg.font_size ?? 124;
+  const fontSize = cfg.font_size ?? 150;
   const font = cfg.font || 'Montserrat ExtraBold';
   const highlightRgb = String(cfg.highlight_color || '#e3d52a').replace('#', '');
   const toAssColor = (rgb) => `&H00${rgb.slice(4)}${rgb.slice(2, 4)}${rgb.slice(0, 2)}`.toUpperCase(); // RGB -> BGR
   const hl = toAssColor(highlightRgb);
-  // Position: unterhalb der Banner-Box an der Nahtstelle (Facecam oben ~33%,
-  // Naht bei ~634px). Captions zentriert bei y=920, mit Abstand zur Banner-Box,
-  // damit sich Banner und mehrzeilige Captions nicht ueberlappen.
-  const posY = cfg.pos_y ?? 920;
+  // Position: exakt im Nahtband zwischen den Screens (Referenzen EINFACH/GTA:
+  // riesige Woerter auf der Naht). Banner-Box sitzt bei y=585, Captions zentriert
+  // bei y=745 direkt unterhalb der Naht (634) - beide Elemente im Band um die Naht,
+  // mit Abstand zueinander, damit nichts ueberlappt.
+  const posY = cfg.pos_y ?? 745;
   const header =
     `[Script Info]\nTitle: GTA Clipping Viral\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n` +
     `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
@@ -214,12 +215,12 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
 
   const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
 
-  // Phrasen bilden: max 3 Woerter, Bruch bei Pause >0.55s
+  // Phrasen bilden: max 2 Woerter (Referenz: 1-2 grosse Woerter pro Einblendung), Bruch bei Pause >0.55s
   const phrases = [];
   for (const w of words) {
     const cur = phrases[phrases.length - 1];
     const gap = cur ? Number(w.start) - Number(cur[cur.length - 1].end) : 0;
-    if (!cur || cur.length >= 3 || gap > 0.55) phrases.push([w]);
+    if (!cur || cur.length >= 2 || gap > 0.55) phrases.push([w]);
     else cur.push(w);
   }
 
@@ -236,8 +237,8 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
     );
     const phraseText = phrase.map((x) => x.word.trim().toUpperCase()).join(' ');
     // Einzeilig bleiben (kein Hochragen Richtung Banner): Schrift an Laenge anpassen
-    const fitSize = phraseText.length > 13
-      ? Math.max(72, Math.round(fontSize * 13 / phraseText.length))
+    const fitSize = phraseText.length > 11
+      ? Math.max(84, Math.round(fontSize * 11 / phraseText.length))
       : fontSize;
     const fsTag = fitSize < fontSize ? `{\\fs${fitSize}}` : '';
 

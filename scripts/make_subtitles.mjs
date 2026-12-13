@@ -44,7 +44,7 @@ if (HOOK_TEXT) {
   const endFmt = process.env.HOOK_END
     ? `0:${String(Math.floor(HOOK_END / 60)).padStart(2, '0')}:${String(Math.floor(HOOK_END % 60)).padStart(2, '0')}.00`
     : '9:59:59.00';
-  const dialogue = `Dialogue: 0,0:00:00.00,${endFmt},Banner,,0,0,0,,{\\an5\\pos(540,634)}${HOOK_TEXT}`;
+  const dialogue = `Dialogue: 0,0:00:00.00,${endFmt},Banner,,0,0,0,,{\\an5\\pos(540,585)}${HOOK_TEXT}`;
   ass = ass.replace(/(Format: Layer[^\n]*\n)/, `$1${dialogue}\n`);
 }
 
