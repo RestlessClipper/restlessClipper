@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSubtitleCards, wrapText, checkSafeZone, subtitleBox, generateAssSubtitles, generateViralAssSubtitles } from './subtitles.js';
+import { buildSubtitleCards, wrapText, checkSafeZone, subtitleBox, generateAssSubtitles, generateViralAssSubtitles, generateRefAssSubtitles } from './subtitles.js';
 
 test('Subtitle: max 3 Wörter pro Karte', () => {
   const words = [
@@ -114,6 +114,28 @@ test('Viral-Captions: Events ueberlappen nie (auch bei schnellem Sprechen)', () 
     assert.ok(times[i][0] >= times[i - 1][1] - 1e-9, `Event ${i} ueberlappt das vorherige`);
   }
   assert.ok(!ass.includes('\\fad'), 'keine Fades (Referenz: harte Schnitte)');
+});
+
+test('Ref-Captions: Satzzeile ueber der Naht, Satz-Schreibweise, Highlight, kein Overlap', () => {
+  const words = [
+    { start: 0, end: 0.3, word: 'Ich' },
+    { start: 0.35, end: 0.7, word: 'bin' },
+    { start: 0.75, end: 1.2, word: 'sehr' },
+    { start: 1.25, end: 1.8, word: 'gehyped.' },
+    { start: 3.0, end: 3.4, word: 'Los' },
+    { start: 3.4, end: 3.9, word: 'gehts!' },
+  ];
+  const ass = generateRefAssSubtitles(words);
+  const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
+  assert.equal(dialogues.length, 6);
+  assert.ok(dialogues[0].includes('\\pos(540,515)'), 'Karaoke-Zeile direkt ueber der Banner-Box');
+  assert.ok(dialogues[1].includes('Ich') && dialogues[1].includes('bin') && dialogues[1].includes('sehr gehyped.'), 'ganze Satzzeile bleibt sichtbar');
+  assert.ok(dialogues[1].includes('\\c&H00F755A8&}bin'), 'aktuelles Wort lila hervorgehoben (BGR)');
+  assert.ok(!dialogues[1].includes('BIN'), 'Satz-Schreibweise statt Grossbuchstaben');
+  const t = (hms) => { const [h, m, s] = hms.split(':').map(Number); return h * 3600 + m * 60 + s; };
+  const times = dialogues.map((l) => l.split(',').slice(1, 3).map(t));
+  for (let i = 1; i < times.length; i++) assert.ok(times[i][0] >= times[i - 1][1] - 1e-9, 'keine Ueberlappung');
+  assert.ok(times[3][1] >= 1.4, 'Satzzeile bleibt mind. 1.4s stehen');
 });
 
 test('generateAssSubtitles: erzeugt ASS-Header und Dialogue', () => {

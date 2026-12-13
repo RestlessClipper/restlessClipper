@@ -277,6 +277,80 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
 }
 
 /**
+ * Referenz-Captions (Fitnacraft-Stil): Karaoke-Satzzeilen direkt ueber der
+ * Banner-Box an der Split-Naht. Satz-Schreibweise, schwarzer fetter Text,
+ * das aktuelle Wort wird lila hervorgehoben; die Zeile bleibt bis zum
+ * naechsten Satzfragment stehen (kein Flackern, keine Ueberlappung).
+ *
+ * @param {Array<{start:number,end:number,word:string}>} wordSegments
+ * @param {object} cfg – {font_size, pos_y, highlight_color('#RRGGBB'), font}
+ * @returns {string} ASS-Datei-Inhalt
+ */
+export function generateRefAssSubtitles(wordSegments, cfg = {}) {
+  const fontSize = cfg.font_size ?? 56;
+  const font = cfg.font || 'Montserrat ExtraBold';
+  const posY = cfg.pos_y ?? 515; // direkt ueber der Banner-Box (Naht 634), mit Abstand
+  const highlightRgb = String(cfg.highlight_color || '#a855f7').replace('#', '');
+  const toAssColor = (rgb) => `&H00${rgb.slice(4)}${rgb.slice(2, 4)}${rgb.slice(0, 2)}`.toUpperCase(); // RGB -> BGR
+  const hl = toAssColor(highlightRgb);
+  const header =
+    `[Script Info]\nTitle: GTA Clipping Ref-Captions\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n` +
+    `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
+    `Style: RefCaption,${font},${fontSize},&H00000000,&H000000FF,&H00FFFFFF,&H80000000,1,0,0,0,100,100,0,0,1,2,0,5,40,40,0,1\n\n` +
+    `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+
+  const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
+
+  // Satzfragmente: Bruch bei Pause >0.7s, Satzende-Zeichen oder max. 7 Woerter
+  const chunks = [];
+  for (const w of words) {
+    const cur = chunks[chunks.length - 1];
+    const prev = cur?.[cur.length - 1];
+    const gap = prev ? Number(w.start) - Number(prev.end) : 0;
+    const sentenceEnd = prev && /[.!?]$/.test(prev.word.trim());
+    if (!cur || cur.length >= 7 || gap > 0.7 || sentenceEnd) chunks.push([w]);
+    else cur.push(w);
+  }
+
+  const raw = [];
+  chunks.forEach((chunk, ci) => {
+    const cStart = Number(chunk[0].start);
+    const next = chunks[ci + 1];
+    const hardEnd = next ? Number(next[0].start) - 0.08 : Infinity;
+    const cEnd = Math.min(
+      Math.max(Number(chunk[chunk.length - 1].end), cStart + 1.4),
+      hardEnd === Infinity ? cStart + 5 : Math.min(hardEnd, cStart + 5)
+    );
+    chunk.forEach((w, wi) => {
+      const s = wi === 0 ? cStart : Math.max(cStart, Number(w.start) - 0.03);
+      const e = wi < chunk.length - 1
+        ? Math.min(cEnd, Math.max(s + 0.2, Number(chunk[wi + 1].start) - 0.02))
+        : cEnd;
+      const text = chunk
+        .map((x, j) => {
+          const t = x.word.trim();
+          return j === wi ? `{\\c${hl}&}${t}{\\c&H000000&}` : t;
+        })
+        .join(' ');
+      raw.push({ s, e, text });
+    });
+  });
+
+  // Ueberlappungsfrei klemmen (wie Viral): strikt sequenziell, harte Schnitte
+  let prevEnd = 0;
+  for (const ev of raw) {
+    ev.s = Math.max(ev.s, prevEnd);
+    ev.e = Math.max(ev.e, ev.s + 0.08);
+    prevEnd = ev.e;
+  }
+
+  const lines = raw.map((ev) =>
+    `Dialogue: 0,${formatAssTime(ev.s)},${formatAssTime(ev.e)},RefCaption,,0,0,0,,{\\an5\\pos(540,${posY})}${ev.text}`
+  );
+  return header + lines.join('\n') + '\n';
+}
+
+/**
  * Zeit in ASS-Format (H:MM:SS.cc)
  * @param {number} seconds
  */

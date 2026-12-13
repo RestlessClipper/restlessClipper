@@ -6,7 +6,7 @@
 //      HOOK_TEXT=<Text>           HOOK_END=<Sekunden, Default 2.5>
 
 import fs from 'node:fs';
-import { buildSubtitleCards, generateAssSubtitles, generateViralAssSubtitles } from '../worker/src/lib/subtitles.js';
+import { buildSubtitleCards, generateAssSubtitles, generateViralAssSubtitles, generateRefAssSubtitles } from '../worker/src/lib/subtitles.js';
 
 const TRANSCRIPT = process.env.TRANSCRIPT;
 const OUT = process.env.OUT || './subs.ass';
@@ -29,7 +29,11 @@ const words = (data.segments || [])
 
 const STYLE = process.env.STYLE || 'cards';
 const cards = buildSubtitleCards(words);
-let ass = STYLE === 'viral' ? generateViralAssSubtitles(words) : generateAssSubtitles(cards);
+let ass = STYLE === 'viral'
+  ? generateViralAssSubtitles(words)
+  : STYLE === 'ref'
+    ? generateRefAssSubtitles(words)
+    : generateAssSubtitles(cards);
 
 if (HOOK_TEXT) {
   // Banner-Box an der Naht zwischen Facecam und Spiel (Referenz-Stil):
