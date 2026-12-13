@@ -188,6 +188,51 @@ export function generateAssSubtitles(cards, cfg = DEFAULT_SUB_CONFIG) {
 }
 
 /**
+ * Viral-Captions (Referenz-Stil): Wort fuer Wort gross und fett, das aktuelle
+ * Wort gelb hervorgehoben, mit Nachbarwoertern als Kontext (max 3 Woerter).
+ * Sitzt oberhalb der unteren 20% Safe Zone (MarginV 520 bei 1920 Hoehe).
+ *
+ * @param {Array<{start:number,end:number,word:string}>} wordSegments
+ * @param {object} cfg – {font_size, margin_v, highlight_color('#RRGGBB'), font}
+ * @returns {string} ASS-Datei-Inhalt
+ */
+export function generateViralAssSubtitles(wordSegments, cfg = {}) {
+  const fontSize = cfg.font_size ?? 118;
+  const marginV = cfg.margin_v ?? 520;
+  const font = cfg.font || 'Montserrat ExtraBold';
+  const highlightRgb = String(cfg.highlight_color || '#e3d52a').replace('#', '');
+  const toAssColor = (rgb) => `&H00${rgb.slice(4)}${rgb.slice(2, 4)}${rgb.slice(0, 2)}`.toUpperCase(); // RGB -> BGR
+  const hl = toAssColor(highlightRgb);
+  const header =
+    `[Script Info]\nTitle: GTA Clipping Viral\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n` +
+    `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
+    `Style: Viral,${font},${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,10,4,2,40,40,${marginV},1\n\n` +
+    `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+
+  const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
+  const lines = words.map((w, i) => {
+    const start = Number(w.start);
+    let end = Math.max(Number(w.end), start + 0.28);
+    const next = words[i + 1];
+    if (next && end > Number(next.start) - 0.02) end = Math.max(start + 0.12, Number(next.start) - 0.02);
+    const lo = Math.max(0, i - 1);
+    const hi = Math.min(words.length - 1, i + 1);
+    const text = words.slice(lo, hi + 1)
+      .map((x, j) => {
+        const t = x.word.trim().toUpperCase();
+        return (lo + j === i)
+          ? `{\\c${hl}&}${t}{\\c&H00FFFFFF&}`
+          : t;
+      })
+      .join(' ');
+    const fsTag = w.word.trim().length > 12 ? `{\\fs${Math.round(fontSize * 0.75)}}` : '';
+    return `Dialogue: 0,${formatAssTime(start)},${formatAssTime(end)},Viral,,0,0,0,,{\\an2\\fad(50,30)}${fsTag}${text}`;
+  });
+
+  return header + lines.join('\n') + '\n';
+}
+
+/**
  * Zeit in ASS-Format (H:MM:SS.cc)
  * @param {number} seconds
  */

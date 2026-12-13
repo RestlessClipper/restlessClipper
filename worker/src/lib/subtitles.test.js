@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSubtitleCards, wrapText, checkSafeZone, subtitleBox, generateAssSubtitles } from './subtitles.js';
+import { buildSubtitleCards, wrapText, checkSafeZone, subtitleBox, generateAssSubtitles, generateViralAssSubtitles } from './subtitles.js';
 
 test('Subtitle: max 3 Wörter pro Karte', () => {
   const words = [
@@ -82,6 +82,22 @@ test('subtitleBox: zentriert', () => {
   assert.equal(box.x, (1080 - 600) / 2);
   assert.equal(box.width, 600);
   assert.equal(box.height, 200);
+});
+
+test('Viral-Captions: ein Event pro Wort, gross geschrieben, Highlight, Safe-Margin', () => {
+  const words = [
+    { start: 0, end: 0.4, word: 'Ich' },
+    { start: 0.4, end: 0.8, word: 'bin' },
+    { start: 0.8, end: 1.4, word: 'gehyped' },
+  ];
+  const ass = generateViralAssSubtitles(words);
+  const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
+  assert.equal(dialogues.length, 3);
+  assert.ok(ass.includes('Style: Viral,'));
+  assert.ok(ass.includes(',520,1'), 'MarginV 520 (oberhalb untere 20%)');
+  assert.ok(dialogues[1].includes('BIN'), 'aktuelles Wort gross geschrieben');
+  assert.ok(dialogues[1].includes('\\c&H002AD5E3&'), 'Highlight-Farbe (BGR) fuer aktuelles Wort');
+  assert.ok(dialogues[1].includes('ICH') && dialogues[1].includes('GEHYPED'), 'Kontextwoerter sichtbar');
 });
 
 test('generateAssSubtitles: erzeugt ASS-Header und Dialogue', () => {

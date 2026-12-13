@@ -6,7 +6,7 @@
 //      HOOK_TEXT=<Text>           HOOK_END=<Sekunden, Default 2.5>
 
 import fs from 'node:fs';
-import { buildSubtitleCards, generateAssSubtitles } from '../worker/src/lib/subtitles.js';
+import { buildSubtitleCards, generateAssSubtitles, generateViralAssSubtitles } from '../worker/src/lib/subtitles.js';
 
 const TRANSCRIPT = process.env.TRANSCRIPT;
 const OUT = process.env.OUT || './subs.ass';
@@ -27,8 +27,9 @@ const words = (data.segments || [])
   .filter((w) => w.end > 0)
   .map((w) => ({ ...w, start: Math.max(0, w.start) }));
 
+const STYLE = process.env.STYLE || 'cards';
 const cards = buildSubtitleCards(words);
-let ass = generateAssSubtitles(cards);
+let ass = STYLE === 'viral' ? generateViralAssSubtitles(words) : generateAssSubtitles(cards);
 
 if (HOOK_TEXT) {
   // Zweiter Style (oben, Alignment 8 = oben mittig) + Dialogzeile voranstellen
