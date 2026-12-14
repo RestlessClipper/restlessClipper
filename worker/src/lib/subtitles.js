@@ -295,17 +295,27 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
  * @returns {string} ASS-Datei-Inhalt
  */
 export function generateRefAssSubtitles(wordSegments, cfg = {}) {
-  const fontSize = cfg.font_size ?? 56;
-  const font = cfg.font || 'Montserrat ExtraBold';
-  const posY = cfg.pos_y ?? 545; // direkt ueber der Headline-Box an der Naht (634)
+  const fontSize = cfg.font_size ?? 42;
+  const font = cfg.font || 'Arial';
+  const posY = cfg.pos_y ?? 512; // Oberkante der Karaoke-Zeile, direkt ueber der Headline-Box (Naht 634)
+  const baseX = cfg.pos_x ?? 54; // linksbuendig wie in den Referenzen
   const highlightRgb = String(cfg.highlight_color || '#a855f7').replace('#', '');
   const toAssColor = (rgb) => `&H00${rgb.slice(4)}${rgb.slice(2, 4)}${rgb.slice(0, 2)}`.toUpperCase(); // RGB -> BGR
   const hl = toAssColor(highlightRgb);
   const header =
     `[Script Info]\nTitle: GTA Clipping Ref-Captions\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n` +
     `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
-    `Style: RefCaption,${font},${fontSize},&H00000000,&H000000FF,&H00FFFFFF,&H80000000,1,0,0,0,100,100,0,0,1,2,0,5,40,40,0,1\n\n` +
+    `Style: RefCaption,${font},${fontSize},&H00000000,&H000000FF,&H00FFFFFF,&H80000000,1,0,0,0,100,100,0,0,1,2,0,7,40,40,0,1\n` +
+    `Style: RefWord,${font},${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,0,0,7,40,40,0,1\n` +
+    `Style: RefBox,${font},${fontSize},${hl},&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,0,0,7,40,40,0,1\n\n` +
     `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+
+  // Zeichenbreiten (Arial Bold = Liberation Sans metrisch kompatibel, Einheiten pro em=1000)
+  const CHAR_W = { a:556,b:611,c:556,d:611,e:556,f:333,g:611,h:611,i:278,j:278,k:556,l:278,m:889,n:611,o:611,p:611,q:611,r:389,s:556,t:333,u:611,v:556,w:778,x:556,y:556,z:500,A:722,B:722,C:722,D:722,E:667,F:611,G:778,H:722,I:278,J:556,K:722,L:611,M:833,N:722,O:778,P:667,Q:778,R:722,S:667,T:611,U:722,V:667,W:944,X:667,Y:667,Z:611,'0':556,'1':556,'2':556,'3':556,'4':556,'5':556,'6':556,'7':556,'8':556,'9':556,'ä':556,'ö':611,'ü':611,'Ä':722,'Ö':778,'Ü':722,'ß':611,'.':278,',':278,'!':333,'?':611,"'":238,'-':333,' ':278 };
+  // Faktor 0.9 empirisch: libass rendert die Glyphen schmaler als die Roh-Metriken
+  const widthFactor = cfg.width_factor ?? 0.9;
+  const textWidth = (t) => [...t].reduce((sum, ch) => sum + (CHAR_W[ch] ?? 600), 0) * fontSize / 1000 * widthFactor;
+  const spaceW = textWidth(' ');
 
   const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
 
@@ -320,7 +330,8 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
     else cur.push(w);
   }
 
-  const raw = [];
+  const lines = [];
+  const wordEvents = []; // fuer sequenzielles Klemmen der Highlight-Woerter
   chunks.forEach((chunk, ci) => {
     const cStart = Number(chunk[0].start);
     const next = chunks[ci + 1];
@@ -329,32 +340,45 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
       Math.max(Number(chunk[chunk.length - 1].end), cStart + 1.4),
       hardEnd === Infinity ? cStart + 5 : Math.min(hardEnd, cStart + 5)
     );
+    // Basis-Zeile (Layer 0): ganzes Fragment, schwarz, linksbuendig
+    const baseText = chunk.map((x) => x.word.trim()).join(' ');
+    lines.push(
+      `Dialogue: 0,${formatAssTime(cStart)},${formatAssTime(cEnd)},RefCaption,,0,0,0,,{\\an7\\pos(${baseX},${posY})}${baseText}`
+    );
+    // Highlight pro Wort: farbige Box (Layer 1, Zeichnung) + weisses Wort (Layer 2)
+    let xCursor = baseX;
     chunk.forEach((w, wi) => {
+      const t = w.word.trim();
+      const wW = textWidth(t);
       const s = wi === 0 ? cStart : Math.max(cStart, Number(w.start) - 0.03);
       const e = wi < chunk.length - 1
         ? Math.min(cEnd, Math.max(s + 0.2, Number(chunk[wi + 1].start) - 0.02))
         : cEnd;
-      const text = chunk
-        .map((x, j) => {
-          const t = x.word.trim();
-          return j === wi ? `{\\c${hl}&}${t}{\\c&H000000&}` : t;
-        })
-        .join(' ');
-      raw.push({ s, e, text });
+      wordEvents.push({ s, e, t, x: xCursor, wW });
+      xCursor += wW + spaceW;
     });
   });
 
-  // Ueberlappungsfrei klemmen (wie Viral): strikt sequenziell, harte Schnitte
+  // Wort-Events strikt sequenziell klemmen (keine Ueberlappung der Woerter)
   let prevEnd = 0;
-  for (const ev of raw) {
+  for (const ev of wordEvents) {
     ev.s = Math.max(ev.s, prevEnd);
     ev.e = Math.max(ev.e, ev.s + 0.08);
     prevEnd = ev.e;
   }
+  const boxH = Math.round(fontSize * 1.28);
+  const boxPadX = 8;
+  for (const ev of wordEvents) {
+    const rx = Math.round(ev.x - boxPadX);
+    const rw = Math.round(ev.wW + boxPadX * 2);
+    lines.push(
+      `Dialogue: 1,${formatAssTime(ev.s)},${formatAssTime(ev.e)},RefBox,,0,0,0,,{\\an7\\pos(${rx},${posY - 4})\\p1\\c${hl}&}m 0 0 l ${rw} 0 l ${rw} ${boxH} l 0 ${boxH}{\\p0}`
+    );
+    lines.push(
+      `Dialogue: 2,${formatAssTime(ev.s)},${formatAssTime(ev.e)},RefWord,,0,0,0,,{\\an7\\pos(${Math.round(ev.x)},${posY})}${ev.t}`
+    );
+  }
 
-  const lines = raw.map((ev) =>
-    `Dialogue: 0,${formatAssTime(ev.s)},${formatAssTime(ev.e)},RefCaption,,0,0,0,,{\\an5\\pos(540,${posY})}${ev.text}`
-  );
   return header + lines.join('\n') + '\n';
 }
 

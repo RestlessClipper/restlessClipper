@@ -131,7 +131,7 @@ test('Viral single_word: ein Wort pro Event, weiss ohne Highlight-Tag, Position 
   assert.ok(ass.includes(',170,'), 'Schriftgroesse 170');
 });
 
-test('Ref-Captions: Satzzeile ueber der Naht, Satz-Schreibweise, Highlight, kein Overlap', () => {
+test('Ref-Captions: Karaoke-Layer (Basis + Farb-Box + Wort) linksbuendig, kein Overlap', () => {
   const words = [
     { start: 0, end: 0.3, word: 'Ich' },
     { start: 0.35, end: 0.7, word: 'bin' },
@@ -142,15 +142,22 @@ test('Ref-Captions: Satzzeile ueber der Naht, Satz-Schreibweise, Highlight, kein
   ];
   const ass = generateRefAssSubtitles(words);
   const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
-  assert.equal(dialogues.length, 6);
-  assert.ok(dialogues[0].includes('\\pos(540,545)'), 'Karaoke-Zeile direkt ueber der Banner-Box');
-  assert.ok(dialogues[1].includes('Ich') && dialogues[1].includes('bin') && dialogues[1].includes('sehr gehyped.'), 'ganze Satzzeile bleibt sichtbar');
-  assert.ok(dialogues[1].includes('\\c&H00F755A8&}bin'), 'aktuelles Wort lila hervorgehoben (BGR)');
-  assert.ok(!dialogues[1].includes('BIN'), 'Satz-Schreibweise statt Grossbuchstaben');
+  const base = dialogues.filter((l) => l.includes(',RefCaption,'));
+  const boxes = dialogues.filter((l) => l.includes(',RefBox,'));
+  const wordEvs = dialogues.filter((l) => l.includes(',RefWord,'));
+  assert.equal(dialogues.length, 14); // 2 Basis + 6 Boxen + 6 Worte
+  assert.equal(base.length, 2);
+  assert.equal(boxes.length, 6);
+  assert.equal(wordEvs.length, 6);
+  assert.ok(base[0].includes('\\pos(54,512)'), 'linksbundig ueber der Headline-Box');
+  assert.ok(boxes[1].includes('\\p1') && boxes[1].includes('&H00F755A8&'), 'Farb-Box (lila) hinter dem Wort');
+  assert.ok(wordEvs[1].includes('bin') && wordEvs[1].includes('\\pos(119,512)'), 'Wort an gemessener X-Position (Arial-Metriken x0.9)');
   const t = (hms) => { const [h, m, s] = hms.split(':').map(Number); return h * 3600 + m * 60 + s; };
-  const times = dialogues.map((l) => l.split(',').slice(1, 3).map(t));
-  for (let i = 1; i < times.length; i++) assert.ok(times[i][0] >= times[i - 1][1] - 1e-9, 'keine Ueberlappung');
-  assert.ok(times[3][1] >= 1.4, 'Satzzeile bleibt mind. 1.4s stehen');
+  const wTimes = wordEvs.map((l) => l.split(',').slice(1, 3).map(t));
+  for (let i = 1; i < wTimes.length; i++) assert.ok(wTimes[i][0] >= wTimes[i - 1][1] - 1e-9, 'Wort-Events ueberlappen nie');
+  const bTimes = base.map((l) => l.split(',').slice(1, 3).map(t));
+  assert.ok(bTimes[0][1] >= 1.4, 'Satzzeile bleibt mind. 1.4s stehen');
+  assert.ok(!base[0].includes('ICH') && base[0].includes('Ich bin sehr gehyped.'), 'Satz-Schreibweise');
 });
 
 test('generateAssSubtitles: erzeugt ASS-Header und Dialogue', () => {
