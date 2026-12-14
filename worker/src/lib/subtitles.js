@@ -345,25 +345,25 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
     lines.push(
       `Dialogue: 0,${formatAssTime(cStart)},${formatAssTime(cEnd)},RefCaption,,0,0,0,,{\\an5\\pos(${posX},${posY})}${baseText}`
     );
-    // Highlight in Schritten von mind. 0.5s (ruhiger als Wort-fuer-Wort bei schnellem Sprechen):
-    // Box (Layer 1) + weisses Wort (Layer 2) auf dem ersten Wort jedes Schritts
+    // Highlight pro Wort (jedes Wort einmal), Tempo gestreckt wo Platz ist:
+    // Wunschdauer je Wort = max(Sprechdauer, 0.45s), proportional in die
+    // Fragmentspanne [cStart, cEnd] eingepasst -> kein Ueberspringen, kein Ueberlappen.
     const wordXs = [];
     {
       let xc = posX - textWidth(baseText) / 2;
       for (const wx of chunk) { wordXs.push(xc); xc += textWidth(wx.word.trim()) + spaceW; }
     }
-    let wi = 0;
-    while (wi < chunk.length) {
-      const stepStart = wi === 0 ? cStart : Math.max(cStart, Number(chunk[wi].start) - 0.03);
-      let wj = wi + 1;
-      while (wj < chunk.length && Number(chunk[wj].start) < stepStart + 0.5) wj++;
-      const s = stepStart;
-      const e = wj < chunk.length
-        ? Math.min(cEnd, Math.max(s + 0.4, Number(chunk[wj].start) - 0.02))
-        : cEnd;
-      wordEvents.push({ s, e, t: chunk[wi].word.trim(), x: wordXs[wi], wW: textWidth(chunk[wi].word.trim()) });
-      wi = wj;
-    }
+    const desired = chunk.map((w) => Math.max(Number(w.end) - Number(w.start), 0.45));
+    const totalDesired = desired.reduce((a, b) => a + b, 0);
+    const avail = Math.max(0.2, cEnd - cStart);
+    const scale = totalDesired > avail ? avail / totalDesired : 1;
+    let cursorT = cStart;
+    chunk.forEach((w, wi) => {
+      const s = cursorT;
+      const e = wi < chunk.length - 1 ? Math.min(cEnd, s + desired[wi] * scale) : cEnd;
+      wordEvents.push({ s, e, t: w.word.trim(), x: wordXs[wi], wW: textWidth(w.word.trim()) });
+      cursorT = e;
+    });
   });
 
   // Wort-Events strikt sequenziell klemmen (keine Ueberlappung der Woerter)
@@ -373,8 +373,8 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
     ev.e = Math.max(ev.e, ev.s + 0.08);
     prevEnd = ev.e;
   }
-  const boxH = Math.round(fontSize * 1.4);
-  const boxPadX = 12;
+  const boxH = Math.round(fontSize * 1.22);
+  const boxPadX = 6;
   for (const ev of wordEvents) {
     const rx = Math.round(ev.x - boxPadX);
     const rw = Math.round(ev.wW + boxPadX * 2);

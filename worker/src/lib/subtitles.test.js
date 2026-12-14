@@ -145,13 +145,13 @@ test('Ref-Captions: Karaoke-Layer (Basis + Farb-Box + Wort) linksbuendig, kein O
   const base = dialogues.filter((l) => l.includes(',RefCaption,'));
   const boxes = dialogues.filter((l) => l.includes(',RefBox,'));
   const wordEvs = dialogues.filter((l) => l.includes(',RefWord,'));
-  assert.equal(dialogues.length, 10); // 2 Basis + 6 Boxen + 6 Worte
+  assert.equal(dialogues.length, 14); // 2 Basis + 6 Boxen + 6 Worte
   assert.equal(base.length, 2);
-  assert.equal(boxes.length, 4);
-  assert.equal(wordEvs.length, 4);
+  assert.equal(boxes.length, 6);
+  assert.equal(wordEvs.length, 6);
   assert.ok(base[0].includes('\\pos(540,545)'), 'linksbundig ueber der Headline-Box');
   assert.ok(boxes[1].includes('\\p1') && boxes[1].includes('&H00F755A8&'), 'Farb-Box (lila) hinter dem Wort');
-  assert.ok(wordEvs[1].includes('sehr') && wordEvs[1].includes('469,515'), 'Wort an gemessener X-Position (Arial-Metriken x0.9)');
+  assert.ok(wordEvs[1].includes('bin') && wordEvs[1].includes('392,515'), 'Wort an gemessener X-Position (Arial-Metriken x0.9)');
   const t = (hms) => { const [h, m, s] = hms.split(':').map(Number); return h * 3600 + m * 60 + s; };
   const wTimes = wordEvs.map((l) => l.split(',').slice(1, 3).map(t));
   for (let i = 1; i < wTimes.length; i++) assert.ok(wTimes[i][0] >= wTimes[i - 1][1] - 1e-9, 'Wort-Events ueberlappen nie');
