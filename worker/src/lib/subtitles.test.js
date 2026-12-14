@@ -149,14 +149,14 @@ test('Ref-Captions: Karaoke-Layer (Basis + Farb-Box + Wort) linksbuendig, kein O
   assert.equal(base.length, 2);
   assert.equal(boxes.length, 6);
   assert.equal(wordEvs.length, 6);
-  assert.ok(base[0].includes('\\pos(54,512)'), 'linksbundig ueber der Headline-Box');
+  assert.ok(base[0].includes('\\pos(540,545)'), 'linksbundig ueber der Headline-Box');
   assert.ok(boxes[1].includes('\\p1') && boxes[1].includes('&H00F755A8&'), 'Farb-Box (lila) hinter dem Wort');
-  assert.ok(wordEvs[1].includes('bin') && wordEvs[1].includes('\\pos(119,512)'), 'Wort an gemessener X-Position (Arial-Metriken x0.9)');
+  assert.ok(wordEvs[1].includes('bin') && wordEvs[1].includes('429,523'), 'Wort an gemessener X-Position (Arial-Metriken x0.9)');
   const t = (hms) => { const [h, m, s] = hms.split(':').map(Number); return h * 3600 + m * 60 + s; };
   const wTimes = wordEvs.map((l) => l.split(',').slice(1, 3).map(t));
   for (let i = 1; i < wTimes.length; i++) assert.ok(wTimes[i][0] >= wTimes[i - 1][1] - 1e-9, 'Wort-Events ueberlappen nie');
   const bTimes = base.map((l) => l.split(',').slice(1, 3).map(t));
-  assert.ok(bTimes[0][1] >= 1.4, 'Satzzeile bleibt mind. 1.4s stehen');
+  assert.ok(bTimes[0][1] >= 1.8 && bTimes[0][1] <= 2.1, 'Fragment folgt Sprechtempo (+0.25s Schweif, keine kuenstliche Haltezeit)');
   assert.ok(!base[0].includes('ICH') && base[0].includes('Ich bin sehr gehyped.'), 'Satz-Schreibweise');
 });
 

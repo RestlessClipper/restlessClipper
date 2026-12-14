@@ -295,17 +295,17 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
  * @returns {string} ASS-Datei-Inhalt
  */
 export function generateRefAssSubtitles(wordSegments, cfg = {}) {
-  const fontSize = cfg.font_size ?? 42;
+  const fontSize = cfg.font_size ?? 36;
   const font = cfg.font || 'Arial';
-  const posY = cfg.pos_y ?? 512; // Oberkante der Karaoke-Zeile, direkt ueber der Headline-Box (Naht 634)
-  const baseX = cfg.pos_x ?? 54; // linksbuendig wie in den Referenzen
+  const posY = cfg.pos_y ?? 545; // Mitte der Karaoke-Zeile, direkt ueber der Headline-Box (Naht 634)
+  const posX = cfg.pos_x ?? 540; // zentriert wie in den Referenzen (Start variiert mit Zeilenlaenge)
   const highlightRgb = String(cfg.highlight_color || '#a855f7').replace('#', '');
   const toAssColor = (rgb) => `&H00${rgb.slice(4)}${rgb.slice(2, 4)}${rgb.slice(0, 2)}`.toUpperCase(); // RGB -> BGR
   const hl = toAssColor(highlightRgb);
   const header =
     `[Script Info]\nTitle: GTA Clipping Ref-Captions\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n` +
     `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
-    `Style: RefCaption,${font},${fontSize},&H00000000,&H000000FF,&H00FFFFFF,&H80000000,1,0,0,0,100,100,0,0,1,2,0,7,40,40,0,1\n` +
+    `Style: RefCaption,${font},${fontSize},&H00000000,&H000000FF,&H00FFFFFF,&H80000000,1,0,0,0,100,100,0,0,1,2,0,5,40,40,0,1\n` +
     `Style: RefWord,${font},${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,0,0,7,40,40,0,1\n` +
     `Style: RefBox,${font},${fontSize},${hl},&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,0,0,7,40,40,0,1\n\n` +
     `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
@@ -319,14 +319,14 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
 
   const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
 
-  // Satzfragmente wie in den Referenzen: max. 4 Woerter, Bruch bei Pause >0.7s oder Satzende
+  // Satzfragmente wie in den Referenzen: max. 4 Woerter, Bruch bei Pause >0.4s oder Satzende
   const chunks = [];
   for (const w of words) {
     const cur = chunks[chunks.length - 1];
     const prev = cur?.[cur.length - 1];
     const gap = prev ? Number(w.start) - Number(prev.end) : 0;
     const sentenceEnd = prev && /[.!?]$/.test(prev.word.trim());
-    if (!cur || cur.length >= 4 || gap > 0.7 || sentenceEnd) chunks.push([w]);
+    if (!cur || cur.length >= 4 || gap > 0.4 || sentenceEnd) chunks.push([w]);
     else cur.push(w);
   }
 
@@ -336,17 +336,20 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
     const cStart = Number(chunk[0].start);
     const next = chunks[ci + 1];
     const hardEnd = next ? Number(next[0].start) - 0.08 : Infinity;
+    // Fragmentende folgt dem Sprechen (+0.25s Schweif), keine kuenstliche Haltezeit
+    const speechEnd = Number(chunk[chunk.length - 1].end);
     const cEnd = Math.min(
-      Math.max(Number(chunk[chunk.length - 1].end), cStart + 1.4),
-      hardEnd === Infinity ? cStart + 5 : Math.min(hardEnd, cStart + 5)
+      speechEnd + 0.25,
+      hardEnd === Infinity ? speechEnd + 0.25 : hardEnd
     );
-    // Basis-Zeile (Layer 0): ganzes Fragment, schwarz, linksbuendig
+    // Basis-Zeile (Layer 0): ganzes Fragment, schwarz, zentriert wie in den Referenzen
     const baseText = chunk.map((x) => x.word.trim()).join(' ');
     lines.push(
-      `Dialogue: 0,${formatAssTime(cStart)},${formatAssTime(cEnd)},RefCaption,,0,0,0,,{\\an7\\pos(${baseX},${posY})}${baseText}`
+      `Dialogue: 0,${formatAssTime(cStart)},${formatAssTime(cEnd)},RefCaption,,0,0,0,,{\\an5\\pos(${posX},${posY})}${baseText}`
     );
     // Highlight pro Wort: farbige Box (Layer 1, Zeichnung) + weisses Wort (Layer 2)
-    let xCursor = baseX;
+    // Wort-X relativ zur gemessenen Gesamtbreite der zentrierten Zeile
+    let xCursor = posX - textWidth(baseText) / 2;
     chunk.forEach((w, wi) => {
       const t = w.word.trim();
       const wW = textWidth(t);
@@ -372,10 +375,10 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
     const rx = Math.round(ev.x - boxPadX);
     const rw = Math.round(ev.wW + boxPadX * 2);
     lines.push(
-      `Dialogue: 1,${formatAssTime(ev.s)},${formatAssTime(ev.e)},RefBox,,0,0,0,,{\\an7\\pos(${rx},${posY - 4})\\p1\\c${hl}&}m 0 0 l ${rw} 0 l ${rw} ${boxH} l 0 ${boxH}{\\p0}`
+      `Dialogue: 1,${formatAssTime(ev.s)},${formatAssTime(ev.e)},RefBox,,0,0,0,,{\\an7\\pos(${rx},${posY - Math.round(boxH / 2)})\\p1\\c${hl}&}m 0 0 l ${rw} 0 l ${rw} ${boxH} l 0 ${boxH}{\\p0}`
     );
     lines.push(
-      `Dialogue: 2,${formatAssTime(ev.s)},${formatAssTime(ev.e)},RefWord,,0,0,0,,{\\an7\\pos(${Math.round(ev.x)},${posY})}${ev.t}`
+      `Dialogue: 2,${formatAssTime(ev.s)},${formatAssTime(ev.e)},RefWord,,0,0,0,,{\\an7\\pos(${Math.round(ev.x)},${posY - Math.round(fontSize * 0.62)})}${ev.t}`
     );
   }
 
