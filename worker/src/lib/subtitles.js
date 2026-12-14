@@ -295,7 +295,7 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
  * @returns {string} ASS-Datei-Inhalt
  */
 export function generateRefAssSubtitles(wordSegments, cfg = {}) {
-  const fontSize = cfg.font_size ?? 36;
+  const fontSize = cfg.font_size ?? 48;
   const font = cfg.font || 'Arial';
   const posY = cfg.pos_y ?? 545; // Mitte der Karaoke-Zeile, direkt ueber der Headline-Box (Naht 634)
   const posX = cfg.pos_x ?? 540; // zentriert wie in den Referenzen (Start variiert mit Zeilenlaenge)
@@ -305,7 +305,7 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
   const header =
     `[Script Info]\nTitle: GTA Clipping Ref-Captions\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n` +
     `[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n` +
-    `Style: RefCaption,${font},${fontSize},&H00000000,&H000000FF,&H00FFFFFF,&H80000000,1,0,0,0,100,100,0,0,1,2,0,5,40,40,0,1\n` +
+    `Style: RefCaption,${font},${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,6,0,5,40,40,0,1\n` +
     `Style: RefWord,${font},${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,0,0,7,40,40,0,1\n` +
     `Style: RefBox,${font},${fontSize},${hl},&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,0,0,7,40,40,0,1\n\n` +
     `[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
@@ -336,30 +336,34 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
     const cStart = Number(chunk[0].start);
     const next = chunks[ci + 1];
     const hardEnd = next ? Number(next[0].start) - 0.08 : Infinity;
-    // Fragmentende folgt dem Sprechen (+0.25s Schweif), keine kuenstliche Haltezeit
+    // Fragmentende: Sprechende +0.3s, mind. 1.6s lesbar stehen (Referenz-Tempo), gedeckelt durchs naechste Fragment
     const speechEnd = Number(chunk[chunk.length - 1].end);
-    const cEnd = Math.min(
-      speechEnd + 0.25,
-      hardEnd === Infinity ? speechEnd + 0.25 : hardEnd
-    );
-    // Basis-Zeile (Layer 0): ganzes Fragment, schwarz, zentriert wie in den Referenzen
+    const desiredEnd = Math.max(speechEnd + 0.3, cStart + 1.6);
+    const cEnd = hardEnd === Infinity ? desiredEnd : Math.min(desiredEnd, hardEnd);
+    // Basis-Zeile (Layer 0): ganzes Fragment, weiss mit schwarzem Outline, zentriert
     const baseText = chunk.map((x) => x.word.trim()).join(' ');
     lines.push(
       `Dialogue: 0,${formatAssTime(cStart)},${formatAssTime(cEnd)},RefCaption,,0,0,0,,{\\an5\\pos(${posX},${posY})}${baseText}`
     );
-    // Highlight pro Wort: farbige Box (Layer 1, Zeichnung) + weisses Wort (Layer 2)
-    // Wort-X relativ zur gemessenen Gesamtbreite der zentrierten Zeile
-    let xCursor = posX - textWidth(baseText) / 2;
-    chunk.forEach((w, wi) => {
-      const t = w.word.trim();
-      const wW = textWidth(t);
-      const s = wi === 0 ? cStart : Math.max(cStart, Number(w.start) - 0.03);
-      const e = wi < chunk.length - 1
-        ? Math.min(cEnd, Math.max(s + 0.2, Number(chunk[wi + 1].start) - 0.02))
+    // Highlight in Schritten von mind. 0.5s (ruhiger als Wort-fuer-Wort bei schnellem Sprechen):
+    // Box (Layer 1) + weisses Wort (Layer 2) auf dem ersten Wort jedes Schritts
+    const wordXs = [];
+    {
+      let xc = posX - textWidth(baseText) / 2;
+      for (const wx of chunk) { wordXs.push(xc); xc += textWidth(wx.word.trim()) + spaceW; }
+    }
+    let wi = 0;
+    while (wi < chunk.length) {
+      const stepStart = wi === 0 ? cStart : Math.max(cStart, Number(chunk[wi].start) - 0.03);
+      let wj = wi + 1;
+      while (wj < chunk.length && Number(chunk[wj].start) < stepStart + 0.5) wj++;
+      const s = stepStart;
+      const e = wj < chunk.length
+        ? Math.min(cEnd, Math.max(s + 0.4, Number(chunk[wj].start) - 0.02))
         : cEnd;
-      wordEvents.push({ s, e, t, x: xCursor, wW });
-      xCursor += wW + spaceW;
-    });
+      wordEvents.push({ s, e, t: chunk[wi].word.trim(), x: wordXs[wi], wW: textWidth(chunk[wi].word.trim()) });
+      wi = wj;
+    }
   });
 
   // Wort-Events strikt sequenziell klemmen (keine Ueberlappung der Woerter)
@@ -369,8 +373,8 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
     ev.e = Math.max(ev.e, ev.s + 0.08);
     prevEnd = ev.e;
   }
-  const boxH = Math.round(fontSize * 1.28);
-  const boxPadX = 8;
+  const boxH = Math.round(fontSize * 1.4);
+  const boxPadX = 12;
   for (const ev of wordEvents) {
     const rx = Math.round(ev.x - boxPadX);
     const rw = Math.round(ev.wW + boxPadX * 2);
