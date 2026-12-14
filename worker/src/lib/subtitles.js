@@ -297,7 +297,7 @@ export function generateViralAssSubtitles(wordSegments, cfg = {}) {
 export function generateRefAssSubtitles(wordSegments, cfg = {}) {
   const fontSize = cfg.font_size ?? 56;
   const font = cfg.font || 'Montserrat ExtraBold';
-  const posY = cfg.pos_y ?? 515; // direkt ueber der Banner-Box (Naht 634), mit Abstand
+  const posY = cfg.pos_y ?? 545; // direkt ueber der Headline-Box an der Naht (634)
   const highlightRgb = String(cfg.highlight_color || '#a855f7').replace('#', '');
   const toAssColor = (rgb) => `&H00${rgb.slice(4)}${rgb.slice(2, 4)}${rgb.slice(0, 2)}`.toUpperCase(); // RGB -> BGR
   const hl = toAssColor(highlightRgb);
@@ -309,14 +309,14 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
 
   const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
 
-  // Satzfragmente: Bruch bei Pause >0.7s, Satzende-Zeichen oder max. 7 Woerter
+  // Satzfragmente wie in den Referenzen: max. 4 Woerter, Bruch bei Pause >0.7s oder Satzende
   const chunks = [];
   for (const w of words) {
     const cur = chunks[chunks.length - 1];
     const prev = cur?.[cur.length - 1];
     const gap = prev ? Number(w.start) - Number(prev.end) : 0;
     const sentenceEnd = prev && /[.!?]$/.test(prev.word.trim());
-    if (!cur || cur.length >= 7 || gap > 0.7 || sentenceEnd) chunks.push([w]);
+    if (!cur || cur.length >= 4 || gap > 0.7 || sentenceEnd) chunks.push([w]);
     else cur.push(w);
   }
 

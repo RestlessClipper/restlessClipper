@@ -143,7 +143,7 @@ test('Ref-Captions: Satzzeile ueber der Naht, Satz-Schreibweise, Highlight, kein
   const ass = generateRefAssSubtitles(words);
   const dialogues = ass.split('\n').filter((l) => l.startsWith('Dialogue:'));
   assert.equal(dialogues.length, 6);
-  assert.ok(dialogues[0].includes('\\pos(540,515)'), 'Karaoke-Zeile direkt ueber der Banner-Box');
+  assert.ok(dialogues[0].includes('\\pos(540,545)'), 'Karaoke-Zeile direkt ueber der Banner-Box');
   assert.ok(dialogues[1].includes('Ich') && dialogues[1].includes('bin') && dialogues[1].includes('sehr gehyped.'), 'ganze Satzzeile bleibt sichtbar');
   assert.ok(dialogues[1].includes('\\c&H00F755A8&}bin'), 'aktuelles Wort lila hervorgehoben (BGR)');
   assert.ok(!dialogues[1].includes('BIN'), 'Satz-Schreibweise statt Grossbuchstaben');
