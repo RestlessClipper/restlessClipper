@@ -34,3 +34,6 @@ referenzen/analysis/
 # OS
 Thumbs.db
 .DS_Store
+
+tmp-render/
+tmp-refs/
