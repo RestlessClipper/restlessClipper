@@ -273,6 +273,7 @@ def process_clip(clip, face_config):
         cap_y = head_y = None
         print(f"  Face erkannt: {face_box} face_h={face_h} layout={layout}")
 
+    face_h = (face_h // 2) * 2  # gerade Werte noetig fuer yuv420p (sonst bricht ffmpeg ab)
     face_crop, screen_crop = compute_crops(face_box, face_h)
     if layout == "split_bottom":
         seam = 1920 - face_h
