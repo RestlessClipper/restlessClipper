@@ -41,14 +41,30 @@ cmd = ["ffmpeg", "-y", "-ss", str(OFFSET), "-i", SOURCE]
 for entry in manifest:
     cmd += ["-loop", "1", "-framerate", "30", "-i", str(CAP_DIR / entry["png"])]
 
-fw, fh, fx, fy = FACE_CROP.split(":")
-sw, sh, sx, sy = SCREEN_CROP.split(":")
-graph = (
-    f"[0:v]split=2[fa][ga];"
-    f"[fa]crop={fw}:{fh}:{fx}:{fy},scale=1080:{FACE_H}:flags=lanczos[top];"
-    f"[ga]crop={sw}:{sh}:{sx}:{sy},scale=1080:{SCREEN_H}:flags=lanczos[bot];"
-    f"[top][bot]vstack=inputs=2,fps=30,fade=t=in:st=0:d=0.3,fade=t=out:st={fade_out:.2f}:d=0.4[v0]"
-)
+LAYOUT = os.environ.get("LAYOUT", "split")  # split | cover | letterbox
+fade_v = f"fps=30,fade=t=in:st=0:d=0.3,fade=t=out:st={fade_out:.2f}:d=0.4"
+if LAYOUT == "cover":
+    # Facecam-Fullscreen: 9:16-Ausschnitt um COVER_CX (Gesichtsmitte); COVER_W/H/X/Y optional fix
+    cx = int(os.environ.get("COVER_CX", "960"))
+    cw = int(os.environ.get("COVER_W", "608"))
+    ch = int(os.environ.get("COVER_H", "1080"))
+    x0 = int(os.environ.get("COVER_X", str(max(0, min(1920 - cw, cx - cw // 2)))))
+    y0 = int(os.environ.get("COVER_Y", "0"))
+    graph = f"[0:v]crop={cw}:{ch}:{x0}:{y0},scale=1080:1920:flags=lanczos,{fade_v}[v0]"
+elif LAYOUT == "letterbox":
+    graph = (
+        f"[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
+        f"pad=1080:1920:(ow-iw)/2:(oh-ih)/2,{fade_v}[v0]"
+    )
+else:
+    fw, fh, fx, fy = FACE_CROP.split(":")
+    sw, sh, sx, sy = SCREEN_CROP.split(":")
+    graph = (
+        f"[0:v]split=2[fa][ga];"
+        f"[fa]crop={fw}:{fh}:{fx}:{fy},scale=1080:{FACE_H}:flags=lanczos[top];"
+        f"[ga]crop={sw}:{sh}:{sx}:{sy},scale=1080:{SCREEN_H}:flags=lanczos[bot];"
+        f"[top][bot]vstack=inputs=2,{fade_v}[v0]"
+    )
 cur = "v0"
 for i, entry in enumerate(manifest, start=1):
     nxt = f"ov{i}"

@@ -34,10 +34,12 @@ const putRes = await fetch(uploadUrl, {
 console.log('PUT status:', putRes.status);
 if (!putRes.ok) throw new Error(`Upload fehlgeschlagen: ${putRes.status}`);
 
+const patchBody = { storage_key: publicUrl };
+if (process.env.STATUS) patchBody.status = process.env.STATUS;
 const patchRes = await fetch(`${API_BASE}/api/clips/${CLIP_ID}`, {
   method: 'PATCH',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ storage_key: publicUrl }),
+  body: JSON.stringify(patchBody),
 });
 console.log('PATCH status:', patchRes.status);
 if (!patchRes.ok) throw new Error(`Clip-Update fehlgeschlagen: ${patchRes.status}`);

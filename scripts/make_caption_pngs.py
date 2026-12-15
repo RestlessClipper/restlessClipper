@@ -70,7 +70,7 @@ for w in words:
 
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 manifest = []
-cap_center_y = 545  # direkt ueber der Headline-Box an der Naht
+cap_center_y = int(os.environ.get("CAP_Y", "545"))  # direkt ueber der Headline-Box an der Naht
 top_y = cap_center_y - line_h // 2
 
 measurer = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
@@ -131,7 +131,7 @@ if HEADLINE:
     line_ws = [measurer.textlength(t, font=headline_font) for t in lines]
     box_w = max(line_ws) + 48
     box_h = len(lines) * (HEADLINE_SIZE + 14) + 32
-    cx, cy = W // 2, 665
+    cx, cy = W // 2, int(os.environ.get("HEADLINE_Y", "665"))
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([cx - box_w // 2, cy - box_h // 2, cx + box_w // 2, cy + box_h // 2],
