@@ -37,8 +37,9 @@ let ass = STYLE === 'viral'
 
 if (HOOK_TEXT) {
   // Headline-Box wie in den neuen Referenzen: weisser Kasten, schwarzer fetter
-  // Text in Satz-Schreibweise (Zitat/Thema des Clips), knapp unter der Naht
-  // (y=665), dauerhaft sichtbar. Zeilenumbrueche per \n im HOOK_TEXT moeglich.
+  // Text in Satz-Schreibweise als ZUSAMMENFASSUNG des Clips (kein Zitat-Hook),
+  // knapp unter der Naht (y=665), dauerhaft sichtbar. Zeilenumbrueche per \n moeglich.
+  // Regel ab jetzt: HOOK_TEXT = ein Satz Zusammenfassung, z.B. "Rohat freut sich aufs naechste Update".
   const hookStyle = 'Style: Banner,Montserrat ExtraBold,54,&H00000000,&H000000FF,&H00FFFFFF,&H00000000,1,0,0,0,100,100,0,0,3,16,0,5,40,40,0,1';
   ass = ass.replace('\n[Events]', `\n${hookStyle}\n[Events]`);
   const endFmt = process.env.HOOK_END

@@ -319,14 +319,14 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
 
   const words = (wordSegments || []).filter((w) => w.word && w.word.trim());
 
-  // Satzfragmente wie in den Referenzen: max. 4 Woerter, Bruch bei Pause >0.4s oder Satzende
+  // Fragmente wie in den Referenzen: max. 4 Woerter, Bruch nur bei Pause >0.4s
+  // (kein Bruch an Satzzeichen - sonst entstehen Einzelwort-Zeilen)
   const chunks = [];
   for (const w of words) {
     const cur = chunks[chunks.length - 1];
     const prev = cur?.[cur.length - 1];
     const gap = prev ? Number(w.start) - Number(prev.end) : 0;
-    const sentenceEnd = prev && /[.!?]$/.test(prev.word.trim());
-    if (!cur || cur.length >= 4 || gap > 0.4 || sentenceEnd) chunks.push([w]);
+    if (!cur || cur.length >= 4 || gap > 0.65) chunks.push([w]);
     else cur.push(w);
   }
 
@@ -345,24 +345,19 @@ export function generateRefAssSubtitles(wordSegments, cfg = {}) {
     lines.push(
       `Dialogue: 0,${formatAssTime(cStart)},${formatAssTime(cEnd)},RefCaption,,0,0,0,,{\\an5\\pos(${posX},${posY})}${baseText}`
     );
-    // Highlight pro Wort (jedes Wort einmal), Tempo gestreckt wo Platz ist:
-    // Wunschdauer je Wort = max(Sprechdauer, 0.45s), proportional in die
-    // Fragmentspanne [cStart, cEnd] eingepasst -> kein Ueberspringen, kein Ueberlappen.
+    // Highlight exakt auf den Wort-Zeitstempeln (Sync vor Tempo):
+    // Start = Wortbeginn, Ende = naechstes Wort (-0.02s) bzw. Fragmentende beim letzten Wort.
     const wordXs = [];
     {
       let xc = posX - textWidth(baseText) / 2;
       for (const wx of chunk) { wordXs.push(xc); xc += textWidth(wx.word.trim()) + spaceW; }
     }
-    const desired = chunk.map((w) => Math.max(Number(w.end) - Number(w.start), 0.45));
-    const totalDesired = desired.reduce((a, b) => a + b, 0);
-    const avail = Math.max(0.2, cEnd - cStart);
-    const scale = totalDesired > avail ? avail / totalDesired : 1;
-    let cursorT = cStart;
     chunk.forEach((w, wi) => {
-      const s = cursorT;
-      const e = wi < chunk.length - 1 ? Math.min(cEnd, s + desired[wi] * scale) : cEnd;
+      const s = Number(w.start);
+      const e = wi < chunk.length - 1
+        ? Number(chunk[wi + 1].start) - 0.02
+        : cEnd;
       wordEvents.push({ s, e, t: w.word.trim(), x: wordXs[wi], wW: textWidth(w.word.trim()) });
-      cursorT = e;
     });
   });
 
