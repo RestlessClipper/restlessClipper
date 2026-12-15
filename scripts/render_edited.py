@@ -56,6 +56,16 @@ elif LAYOUT == "letterbox":
         f"[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
         f"pad=1080:1920:(ow-iw)/2:(oh-ih)/2,{fade_v}[v0]"
     )
+elif LAYOUT == "split_bottom":
+    # Gespiegeltes Split: Spiel oben, Facecam-Strip unten
+    fw, fh, fx, fy = FACE_CROP.split(":")
+    sw, sh, sx, sy = SCREEN_CROP.split(":")
+    graph = (
+        f"[0:v]split=2[fa][ga];"
+        f"[fa]crop={fw}:{fh}:{fx}:{fy},scale=1080:{FACE_H}:flags=lanczos[bot];"
+        f"[ga]crop={sw}:{sh}:{sx}:{sy},scale=1080:{SCREEN_H}:flags=lanczos[top];"
+        f"[top][bot]vstack=inputs=2,{fade_v}[v0]"
+    )
 else:
     fw, fh, fx, fy = FACE_CROP.split(":")
     sw, sh, sx, sy = SCREEN_CROP.split(":")
