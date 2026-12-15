@@ -1,0 +1,5 @@
+{
+  "xrohat":      { "face": [1452, 30, 416, 245],  "face_h": 634 },
+  "papaplatte":  { "face": [1545, 15, 375, 264],  "face_h": 760, "cap_y": 760, "headline_y": 900 },
+  "trymacs":     { "face": [1400, 408, 520, 385], "face_h": 800, "position": "bottom" }
+}

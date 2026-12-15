@@ -173,6 +173,11 @@ export async function run() {
   }
 
   for (const clip of clips) {
+    // Split-Clips gehoeren der taeglichen Edit-Pipeline (scripts/daily_edit.py)
+    if (clip.layout === 'split' && process.env.EDITED_SPLIT !== '1') {
+      log(`Clip ${clip.id} ist Split -> uebersprungen (Edit-Pipeline)`);
+      continue;
+    }
     log(`Rendere Clip ${clip.id} (${clip.duration_seconds}s)`);
     try {
       // Quellvideo laden: bevorzugt die clip-eigene source_url (Twitch-Clip),
