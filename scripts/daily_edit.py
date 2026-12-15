@@ -98,7 +98,9 @@ def select_clips():
             continue
         picked.append(c)
     picked.sort(key=lambda c: c.get("created_at", ""), reverse=True)
-    return picked[:LIMIT]
+    # Mehr Kandidaten als das Limit: Uebersprungene (z.B. kein Split-Layout
+    # trotz Kategorie) sollen die Tages-Slots nicht verbrennen.
+    return picked[:LIMIT * 4]
 
 
 def compute_crops(face_box, face_h):
@@ -329,6 +331,8 @@ def main():
     print(f"{len(clips)} Split-Clip(s) ausgewaehlt (Limit {LIMIT}, min {MIN_DURATION}s, max {MAX_AGE_HOURS}h alt)")
     ok = skipped = failed = 0
     for clip in clips:
+        if ok >= LIMIT:
+            break
         try:
             if process_clip(clip, face_config):
                 ok += 1
