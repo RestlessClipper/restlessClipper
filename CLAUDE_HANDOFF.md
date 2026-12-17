@@ -1,125 +1,154 @@
-# Claude Code Übergabe – GTA Clipping Platform
+# Übergabe – GTA Clipping Platform
 
-## Projekt
+**Zuletzt aktualisiert:** 2026-12-17
+**Zweck:** Diesen Text zuerst lesen, wenn die Arbeit in einem neuen Claude-Code-Chat fortgesetzt wird.
 
-- Repository: `RestlessClipper/restlessClipper`
-- Working Directory: `C:\Users\lasem\OneDrive\Desktop\gta-clipping-platform`
-- Branch: `main`
-- Aktueller Stand: die Implementierung der Phasen 0–9 ist weitgehend vorhanden
-- Letzter bekannter Commit: `4249e72 Fix: ffmpeg scale-Parameter (cover ist kein gueltiger Wert)`
+## Projekt auf einen Blick
 
-## Ziel des neuen Chats
+- **Repository:** `RestlessClipper/restlessClipper`
+- **Lokaler Pfad:** `C:\Users\lasem\OneDrive\Desktop\gta-clipping-platform`
+- **Branch:** `main`
+- **Zuletzt geprüfter Commit:** `6626e2d` – `Config: Rewinside Facecam-Region (unten rechts) aus Quellframe`
+- **Git-Stand bei Erstellung dieser Übergabe:** sauber; `main` entsprach `origin/main`.
+- **Projektziel:** Eine möglichst autonome Cloud-Pipeline für deutsche Gaming-/GTA-Clips: Streams und Chat-Momente erfassen, geeignete autorisierte Videoquellen zu Clips verarbeiten, vertikal gestalten und über die bestehende Infrastruktur für TikTok bereitstellen.
 
-Setze die Plattformentwicklung fort. Prüfe zuerst den aktuellen Git- und Datenbankstand. Arbeite daran, den vollständigen Clip-Render- und Publishing-Flow zuverlässig zu machen.
+## Wichtig: Projektstatus und Dokumentation widersprechen sich
 
-## Uncommitted Änderungen
+Die Dateien beschreiben nicht denselben Projektstand:
 
-- `worker/src/index.js`
-  - Endpunkt `/api/zernio/debug` hinzugefügt
-  - Zeigt Base-URL, vorhandenen Zernio-Key und nur Key-Präfix/Länge
-- `worker/src/lib/zernio.js`
-  - Default-Base auf `https://zernio.com/api/v1` geändert
-  - Zernio-Fehler enthalten jetzt einen Ausschnitt der API-Antwort
-- `worker/src/lib/twitch_clips.js`
-  - Speichert `game_name` und Layout in der `clips`-Tabelle
-  - Verwendet `pickLayout()` für `facecam` oder `split`
-- `worker/src/lib/layout.js`
-  - Neue Layout-Auswahl und Split-Filter-Funktionen
-- `worker/src/lib/layout.test.js`
-  - Tests für `facecam`, `split` und Split-Rendering
-- `db/add_clip_columns.sql`
-  - SQL-Migration für `game_name` und `layout`
+- `PLAN.md` nennt als aktuelle Phase weiterhin **Phase 1 – Projektgrundlage**. Darin ist Phase 1 nicht abgeschlossen, obwohl die Phasen 2–9 ausführlich implementiert erscheinen.
+- `README.md`, `ROADMAP.md`, `PROJECT_STATUS.md`, `ARCHITECTURE.md`, `CHANGELOG.md` und `TEST_REPORT.md` enthalten weitgehend Planungs- bzw. ältere Statusangaben. Insbesondere Status- und Testberichte sind älter als die jüngste Implementierung.
+- Die jüngsten Commits auf `main` (14.–15. Dezember 2026) ergänzen eine **separate tägliche Split-Clip-Edit-Pipeline**, die in diesen Statusdokumenten noch nicht korrekt abgebildet ist.
 
-Nicht versehentlich zurücksetzen oder überspielen. Vor einem Commit Änderungen gezielt prüfen.
+Behandle daher weder alte Status- oder Testzahlen noch die Behauptung, die vollständige tägliche Pipeline sei produktiv, als aktuell verifiziert. Lies den Code und die Workflows. Halte dich für Phasenarbeit an die Projektregel, nur die aktuelle Phase aus `PLAN.md` zu bearbeiten; kläre bzw. dokumentiere den Widerspruch, bevor du den Phasenplan eigenmächtig änderst.
 
-## Datenbankmigration
+## Ziele und verbindliche Leitplanken
 
-Die Migration ist noch nicht nachgewiesen ausgeführt:
+- Pipeline und Kommunikation auf Deutsch; Zielpublikum sind deutschsprachige, neugierige Zuschauer:innen.
+- Videoverarbeitung gemäß Nutzerpräferenz mit HyperFrames (HTML → MP4); keine anderen KI-Videotools. Die aktuelle Edit-Pipeline rendert direkt mit FFmpeg – das ist ein offener Widerspruch zur Vorgabe und muss vor einer Erweiterung geprüft werden.
+- **Keine Claude-Aufrufe in der täglichen Pipeline.** Im aktuellen Edit-Skript kann OpenRouter optional eine kurze deutsche Headline erzeugen; bei fehlendem oder fehlschlagendem Dienst gibt es einen extraktiven Fallback.
+- Keine Secrets im Chat, in Dateien oder in Logs. Zugangsdaten ausschließlich als Umgebungsvariable bzw. GitHub Secret. Der Nutzer trägt den Zernio-Key selbst ein.
+- APIs nicht erraten: vor API-Änderungen die maßgebliche Anbieter-Dokumentation lesen. Keine echten API-/Deployment-Aufrufe ohne passenden Auftrag und sichere Secret-Handhabung.
+- Nur Videoquellen verarbeiten, für die die nötige Berechtigung vorliegt. Ein öffentlicher Stream ist nicht automatisch eine Nutzungserlaubnis.
+- Stilreferenzen sind Inspiration, keine Vorlage zum Kopieren. Keine fremden Logos, Markenfiguren, Donation-Ticker oder geschützte Musik übernehmen.
+- Keine Migration blind erneut ausführen. Erst den aktuellen Datenbankzustand prüfen.
+- Änderungen gezielt testen, relevante Dokumentation nachführen und – gemäß Projektregel – am Ende committen, danach anhalten und auf „weiter“ warten.
+
+## Architektur und Funktionsbereiche
+
+Der geplante Stack ist cloudbasiert:
+
+- **GitHub Actions:** Zeitpläne und rechenintensivere Skripte
+- **Cloudflare Workers:** REST-API und Integrationslogik
+- **Cloudflare D1:** Metadaten, Stream-Sessions, Events, Clips und Jobs
+- **Cloudflare R2:** temporäre bzw. gerenderte Medien
+- **Cloudflare Pages:** Dashboard
+- **Supabase:** Authentifizierung/zugehörige Kontodaten gemäß Architektur
+- **Twitch Helix und anonymer IRC-Collector:** Streamstatus und Chatdaten
+- **FFmpeg, Whisper/faster-whisper, OpenCV:** Clip- und Videoverarbeitung
+- **Zernio:** TikTok-Upload/Publishing-Integration
+- **OpenRouter:** optional und nur mit kostenlosen Modellen, z. B. für Textgenerierung
+
+Im Worker und in Skripten sind laut Plan und vorhandenem Projektstand Funktionen für Twitch-Monitoring, Chat-Sammlung, Spam-/Hype-Erkennung, Rechte- und Duplikatprüfung, Clip-Planung, Audio-/Videoanalyse, Untertitel, Reframing, QC, Zernio-Queue, Performance-Metriken und Kostenkontrolle angelegt. Die dazugehörigen APIs, Tabellen und Tests sind über `worker/src/index.js`, `worker/src/lib/` und `db/` zu prüfen.
+
+## Der jüngste Stand: tägliche Split-Clip-Bearbeitung
+
+Der jüngste erkennbare Arbeitsstrang ist die automatische Bearbeitung geeigneter Split-Screen-Clips:
+
+1. Workflow: `.github/workflows/edit_daily.yml`, Zeitplan täglich um **17:00 UTC**, außerdem manuell startbar. Manueller Input `clip_id` erlaubt einen gezielten Testlauf.
+2. Workflow installiert FFmpeg und Python-Pakete (`faster-whisper`, Pillow, OpenCV headless, yt-dlp) und startet `scripts/daily_edit.py`.
+3. Das Skript holt passende Clips über die Worker-API. Im normalen Lauf berücksichtigt es `split`-Clips mit Quelle, Mindestlänge (Workflow: 20 Sekunden), jüngeres Alter (Skriptstandard: 48 Stunden) und ein Lauf-Limit (Workflow: 2 Clips). Für manuelle `clip_id`-Läufe gelten andere Auswahlfilter.
+4. Quelle wird mit `yt-dlp` geladen. Facecam-Geometrie wird, falls vorhanden, aus `config/facecam_boxes.json` verwendet; sonst versucht `scripts/detect_facecam.py` die Region zu finden und überspringt ungeeignete Fälle.
+5. Es wird auf Deutsch mit Wortzeitstempeln transkribiert. `scripts/make_caption_pngs.py` erzeugt PNG-Overlays, unter anderem mit der gebündelten Schrift `fonts/Montserrat-ExtraBold.ttf`. Eine kurze Headline fasst den Clip zusammen.
+6. `scripts/render_edited.py` rendert ein 1080×1920-Video mit Split-Layout (Facecam oben oder unten), Caption-Overlays, Ein-/Ausblenden und normalisiertem Audio.
+7. Das gerenderte Video wird über einen Worker-Presign-Endpunkt hochgeladen; danach setzt ein Clip-PATCH den `storage_key` und Status `ready`.
+
+Bekannte Layout-/Facecam-Konfigurationen im aktuellen `config/facecam_boxes.json`: xrohat, papaplatte, trymacs, montanablack88 und rewinside. Für Rewinside wurde zuletzt die Facecam-Region unten rechts aktualisiert. Der Code rundet `face_h` auf gerade Pixelwerte, damit `yuv420p`/FFmpeg nicht an ungeraden Höhen scheitert.
+
+**Abgrenzung:** `edit_daily.yml` ist ein täglicher Edit-/Upload-Workflow. Aus dem Workflow allein folgt nicht, dass er einen TikTok-Post erstellt oder veröffentlicht. `daily.yml` ist im aktuellen Checkout weiterhin ein **Skeleton** mit einer Meldung, dass Phase 2–9 noch einzubauen seien. Verifiziere die tatsächlichen Endpunkte, weitere Workflows und Live-Konfiguration, bevor du behauptest, die gesamte tägliche Erkennung-bis-TikTok-Veröffentlichung laufe autonom.
+
+## Stil- und Qualitätsanforderungen
+
+Die Notizen in `referenzen/STILANALYSE.md` stammen aus vier untersuchten Clips; nur einer davon zeigt GTA-V. Nutze sie nur als allgemeine Stilreferenz:
+
+- Hook ab Sekunde 0–2, sofort Bewegung plus starke Aussage/Frage/Überraschung; kein Logo-Intro.
+- Regelmäßige visuelle Veränderung, keine unnötig statischen Abschnitte.
+- Große, kontrastreiche und gut lesbare deutsche Texte; sichere TikTok-Zonen berücksichtigen.
+- Die jüngste Edit-Pipeline nutzt wortbasierte, zeitgestempelte Caption-Overlays und eine zusammenfassende Headline.
+- Audio gehört zum Clip und soll verständlich sowie gleichmäßig sein.
+- Ende mit Loop-Bezug oder Kommentarfrage; Fakten müssen stimmen und eine Quelle haben.
+- Nach jedem Render `npx hyperframes lint`, `ffprobe` (Format, Länge, Audiospur) und Einzelbilder (Anfang/Mitte/Ende) prüfen. Die aktuelle Split-Edit-Pipeline umgeht HyperFrames und rendert direkt mit FFmpeg; vor ihrer Erweiterung HyperFrames-Dokumentation lesen und diese Abweichung gemäß Nutzerpräferenz beheben.
+
+## Workflows und wichtige Skripte
+
+- `.github/workflows/edit_daily.yml` – tägliche Split-Clip-Bearbeitung; der aktuell sichtbarste neue Workflow.
+- `.github/workflows/chat_collector.yml` – Chat-Collector, laut früherer Übergabe alle fünf Minuten.
+- `.github/workflows/daily.yml` – derzeit nur Skeleton; nicht mit der Edit-Pipeline verwechseln.
+- `.github/workflows/render.yml`, `test.yml`, `ci.yml` – weitere Workflow-Dateien; Inhalt und aktive Nutzung bei Bedarf prüfen.
+- `scripts/daily_edit.py` – Kandidatenauswahl und tägliche Edit-Orchestrierung.
+- `scripts/detect_facecam.py` – Facecam-Erkennung.
+- `scripts/make_caption_pngs.py` – Caption-/Headline-Overlays.
+- `scripts/render_edited.py` – FFmpeg-Render für die jüngere Split-Edit-Pipeline.
+- `scripts/render_clip.mjs`, `scripts/transcribe_clip.mjs`, `scripts/render_final.mjs` – ältere/andere Clip- und Render-Strecke.
+- `scripts/orchestrator.mjs`, `scripts/cost_monitor.mjs`, `scripts/chat_collector.mjs` – geplante bzw. bestehende Pipeline-Bausteine; aktuelle Verwendung durch Workflows verifizieren.
+
+## Datenbank und Migrationen
+
+Die frühere Übergabe dokumentierte, dass die Remote-D1-Migrationen für `game_name`, `layout`, `source_url` und `facecam_box` am **12. Dezember 2026** angewendet und geprüft wurden. Insbesondere wurden `game_name`, `layout` (Default `split`) und `facecam_box` als vorhandene Spalten festgehalten.
+
+- Die alte Übergabe warnte ausdrücklich davor, `db/add_clip_columns.sql` oder `db/add_source_url.sql` erneut auszuführen: `ALTER TABLE` würde wegen bereits vorhandener Spalten scheitern.
+- Diese Remote-Datenbank wurde für diese Aktualisierung **nicht** abgefragt; der Vermerk ist Historie und kein aktueller Live-Nachweis.
+- Vor jeder Datenbankänderung zuerst die Remote- und lokale Schemata/Spalten prüfen (z. B. gezieltes `PRAGMA table_info(clips)`), dann ausschließlich eine nötige Migration ausführen.
+- `db/d1_schema.sql` ist das Schema für eine frische Datenbank, nicht automatisch ein sicherer Upgrade-Schritt für eine bereits befüllte Produktionsdatenbank.
+
+## Secrets und externe Dienste
+
+Im Repo dürfen nur Secret-Namen, nie ihre Werte stehen. Aus Workflows und Installationsdokumentation ergeben sich unter anderem:
+
+- GitHub Actions: `WORKER_API_BASE`, `OPENROUTER_API_KEY`; weitere Workflows können `CLOUDFLARE_API_TOKEN`, Twitch-Zugangsdaten oder `ZERNIO_API_KEY` benötigen.
+- Worker/Cloudflare: je nach aktivem Pfad unter anderem Twitch-, Supabase-, Zernio- und OpenRouter-Secrets.
+- Ob eines dieser Secrets aktuell gesetzt, gültig oder mit einem Dienst verbunden ist, wurde hier **nicht** geprüft.
+- Den Zernio-Key trägt der Nutzer selbst ein. Nicht im Chat nach dem Wert fragen oder ihn ausgeben.
+- Vor echtem Publishing Einwilligungen, TikTok-Einstellungen, Draft-/Live-Modus, Rechtefreigabe und Idempotenz prüfen. Zernio nicht durch einen anderen Publisher ersetzen.
+
+## Tests und Entwicklungsbefehle
+
+Root-`package.json` enthält aktuell:
 
 ```powershell
-npx wrangler d1 execute gta-clipping --remote --file=./db/add_clip_columns.sql
-```
-
-Für einen lokalen Test:
-
-```powershell
-npx wrangler d1 execute gta-clipping --local --file=./db/add_clip_columns.sql
-```
-
-Die Migration enthält:
-
-```sql
-ALTER TABLE clips ADD COLUMN game_name TEXT;
-ALTER TABLE clips ADD COLUMN layout TEXT DEFAULT 'split';
-```
-
-## Aktuelle Tests
-
-Korrekter Befehl:
-
-```powershell
-cd worker
 npm test
+npm run lint
 ```
 
-Ergebnis: 112 Tests bestanden, 0 fehlgeschlagen.
-
-Hinweis: Das root-NPM-Skript `npm test` zeigt aktuell auf ein nicht vorhandenes Verzeichnis `tests/`. Das ist ein bestehender Konfigurationsfehler und sollte korrigiert werden.
-
-Der GitHub-Workflow verwendet bereits den korrekten Worker-Testbefehl:
+Worker-spezifisch:
 
 ```powershell
-cd worker
-npm ci
-node --test src/lib/*.test.js
-```
-
-## Offene Punkte
-
-1. ~~D1-Migration remote ausführen~~ Erledigt, remote verifiziert (2026-12-12, `PRAGMA table_info(clips)`):
-   `source_url` cid 16, `game_name` cid 17, `layout` cid 18 DEFAULT 'split', `facecam_box` cid 19.
-   **Nicht erneut ausführen** (`add_clip_columns.sql` / `add_source_url.sql` würden mit Duplicate-Column fehlschlagen);
-   `db/add_facecam_box.sql` ist remote bereits angewendet, nur lokal nachgezogen. Frisches Schema steht in `db/d1_schema.sql`.
-2. ~~`layout` im FFmpeg-Render prüfen~~ Erledigt: `render_clip.mjs` nutzt `clip.layout` (facecam=cover, sonst letterbox).
-3. ~~Status/Pfad nach Render verifizieren~~ Erledigt + Bugfix: `render_clip.mjs` sendet jetzt `storage_key` (vorher `storageKey`, wurde von `patchClip` still verworfen); `patchClip` akzeptiert `storageKey` als Alias. Außerdem nutzt der Render bevorzugt `clip.source_url` statt `sources[0]`.
-4. Zernio mit gültigem Secret testen (Nutzer trägt Secret selbst ein, nie in Chat/Code):
-   - `/api/zernio/debug`
-   - Presign
-   - Upload
-   - Post-Erstellung
-5. ~~`.github/workflows/chat_collector.yml`~~ Erledigt (alle 5 Min, `WORKER_API_BASE`-Secret).
-6. ~~Root-`package.json` korrigieren~~ Erledigt: `npm test` → `node --test worker/src/lib/*.test.js`.
-7. Commits: `3af0114` lokal; **Push zu origin/main steht noch aus** (danach `main` deployen/aktualisieren).
-
-## Wichtige Befehle
-
-```powershell
-git --no-pager status --short --branch
-git --no-pager diff --stat
-git --no-pager diff
 cd worker
 npm test
 npm run lint
 ```
 
-## Relevante Dateien
+Die ältere Übergabe verzeichnete **112 bestandene Tests** und dass das Root-Testskript auf `worker/src/lib/*.test.js` zeigt. Diese Zahl wurde bei Aktualisierung dieser Übergabe nicht neu reproduziert und testet nicht automatisch die jüngste Python-/FFmpeg-Edit-Pipeline. Die Python-Abhängigkeiten werden im Workflow direkt installiert; prüfe vor neuen Tests die existierenden Fixtures und die tatsächlichen Skriptanforderungen.
 
-- `PROJECT_STATUS.md`
-- `PLAN.md`
-- `ROADMAP.md`
-- `ARCHITECTURE.md`
-- `CHANGELOG.md`
-- `docs/INSTALL.md`
-- `worker/src/index.js`
-- `worker/src/lib/twitch_clips.js`
-- `worker/src/lib/layout.js`
-- `worker/src/lib/zernio.js`
-- `scripts/render_clip.mjs`
-- `scripts/render_final.mjs`
-- `scripts/orchestrator.mjs`
-- `.github/workflows/render.yml`
-- `.github/workflows/test.yml`
+Nützliche, nicht-destruktive Git-Befehle:
 
-## Bevorzugter nächster Auftrag
+```powershell
+git --no-pager status --short --branch
+git --no-pager log -10 --oneline --decorate
+git --no-pager diff
+```
 
-> Setze die GTA-Clipping-Plattform fort. Prüfe zuerst den Git- und Datenbankstand. Führe danach die D1-Migration `db/add_clip_columns.sql` aus und verifiziere, ob `layout` vom Twitch-Clip-Registrierungsflow bis zum finalen FFmpeg-Render tatsächlich verwendet wird. Danach teste Zernio-Presign/Post mit dem bestehenden Konfigurationsmodell und korrigiere nur die konkret nachgewiesenen Fehler.
+## Offene Prüfungen für den nächsten Chat
+
+1. Zuerst Status, aktuellen Commit, aktive Branches und relevante Dateien selbst prüfen; diese Übergabe ist eine Orientierung, kein Ersatz für den Code.
+2. `PLAN.md` gegen den tatsächlichen Code-/Workflow-Stand abgleichen. Der dortige Phasenmarker Phase 1 ist offensichtlich nicht mit den späteren Phasen-Checklisten und aktuellen Commits synchron. Vor Änderungen am Plan den tatsächlichen gewünschten Phasenstatus klären oder nur die Diskrepanz dokumentieren.
+3. Prüfen, ob `edit_daily.yml` erfolgreich gelaufen ist und ob die API-URL sowie erforderlichen GitHub-Secrets gesetzt sind – nur Status/Existenz verifizieren, niemals Secret-Werte ausgeben.
+4. Den kompletten Lauf von Clip-Auswahl bis `ready` mit einem autorisierten, gezielt ausgewählten Clip sicher testen. Ein `ready`-Status allein belegt noch keine TikTok-Veröffentlichung.
+5. Zernio-Presign, tatsächlichen Upload und TikTok-Post getrennt testen, nur mit Nutzerfreigabe und gültigen, sicher hinterlegten Secrets.
+6. Vor Migrationen Remote-Schema prüfen. Vor Render-Freigabe Ausgabe mit `ffprobe`, Audio- und Bildkontrolle validieren; Mängel beheben und neu rendern.
+7. Prüfen, ob die produktiven Endpunkte und die ältere `orchestrator.mjs`-Strecke zur neuen Edit-Pipeline passen oder ob es zwei teilweise unabhängige Abläufe gibt.
+8. Den Konflikt zwischen Nutzerpräferenz (HyperFrames, HTML → MP4) und aktuellem FFmpeg-Rendering klären; vor HyperFrames-Implementierung die offizielle Dokumentation lesen.
+
+## Starttext für einen neuen Claude-Code-Chat
+
+> Lies zuerst `CLAUDE_HANDOFF.md`, danach prüfe den aktuellen Git-Stand und die relevanten Workflows/Skripte. Das Projekt ist `RestlessClipper/restlessClipper`. Beachte, dass `PLAN.md` noch Phase 1 nennt, während die Implementierung und die neuesten Commits deutlich weiter sind; ändere den Plan oder starte keine Phase eigenmächtig, bevor der Widerspruch geklärt ist. Arbeite nur an der aktuellen freigegebenen Phase. Verifiziere die tägliche Split-Edit-Pipeline und ihren tatsächlichen Upload-/Publishing-Umfang, ohne Secrets offenzulegen oder Migrationen blind erneut auszuführen. Bei jedem Render FFmpeg-/`ffprobe`-Ergebnis und Bilder prüfen. Änderungen testen, Dokumentation aktualisieren, committen und danach auf „weiter“ warten.
