@@ -13,7 +13,7 @@ on:
 jobs:
   edit:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     concurrency:
       group: edit-daily
       cancel-in-progress: false
@@ -33,4 +33,6 @@ jobs:
           LIMIT_PER_RUN: '2'
           MIN_DURATION: '20'
           WORK_DIR: /tmp/gta-edit
+          WHISPER_MODEL: tiny
+          PYTHONUNBUFFERED: '1'
         run: python scripts/daily_edit.py
