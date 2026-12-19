@@ -301,8 +301,15 @@ def summarize(text, streamer, game):
                 method="POST",
                 extra_headers=[f"Authorization: Bearer {key}"],
             )
-            content = resp["choices"][0]["message"]["content"]
+            if not isinstance(resp, dict) or "error" in resp:
+                print(f"  OpenRouter-Antrag fehlgeschlagen: {str(resp)[:300]}", flush=True)
+                raise RuntimeError("openrouter error")
+            message = (resp.get("choices") or [{}])[0].get("message") or {}
+            content = message.get("content") or ""
             clean = content.strip().strip('"').split("\n")[0].strip()
+            if not clean:
+                print("  OpenRouter-Antwort ohne Inhalt, Fallback aktiv", flush=True)
+                raise RuntimeError("empty openrouter content")
             if 0 < len(clean) <= 60:
                 return wrap_two_lines(clean)
         except Exception as e:
