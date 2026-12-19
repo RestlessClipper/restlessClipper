@@ -296,7 +296,8 @@ def summarize(text, streamer, game):
                         {"role": "system", "content": "Formuliere eine knappe deutsche TikTok-Headline als Zusammenfassung des Clips: maximal 7 Woerter, ein Satz, ohne Anfuehrungszeichen, ohne Emoji, in Satz-Schreibweise."},
                         {"role": "user", "content": f"Streamer: {streamer}, Spiel: {game}\nTranskript: {text[:1500]}"},
                     ],
-                    "max_tokens": 40, "temperature": 0.3,
+                    "max_tokens": 300, "temperature": 0.3,
+                    "reasoning": {"exclude": True},
                 },
                 method="POST",
                 extra_headers=[f"Authorization: Bearer {key}"],
@@ -306,6 +307,10 @@ def summarize(text, streamer, game):
                 raise RuntimeError("openrouter error")
             message = (resp.get("choices") or [{}])[0].get("message") or {}
             content = message.get("content") or ""
+            finish_reason = (resp.get("choices") or [{}])[0].get("finish_reason") or "unknown"
+            if not content:
+                print(f"  OpenRouter-Antwort ohne Inhalt (finish_reason={finish_reason}), Fallback aktiv", flush=True)
+                raise RuntimeError("empty openrouter content")
             clean = content.strip().strip('"').split("\n")[0].strip()
             if not clean:
                 print("  OpenRouter-Antwort ohne Inhalt, Fallback aktiv", flush=True)
