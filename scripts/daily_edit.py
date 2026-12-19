@@ -307,12 +307,17 @@ def summarize(text, streamer, game):
                 return wrap_two_lines(clean)
         except Exception as e:
             print(f"  OpenRouter-Summary fehlgeschlagen ({e}), Fallback aktiv")
-    # Extraktiv-Fallback: erster Satz mit mind. 4 Woertern, auf 7 Woerter gekuerzt
-    sentences = [s.strip() for s in re.split(r"[.!?]+", text) if len(s.split()) >= 4]
+    # Extraktiv-Fallback: nimm ersten kompletten Satz mit >=6 Wörtern, bis max. 12 Wörter
+    sentences = [s.strip() for s in re.split(r"[.!?]+", text) if len(s.split()) >= 6]
     base = sentences[0] if sentences else text.strip()
-    words = base.split()[:7]
+    words = base.split()[:12]
     summary = " ".join(words)
     if summary:
+        summary = summary[0].upper() + summary[1:]
+    # Falls zu kurz: weiteres Vokabular aus dem ersten Satz nachfüllen
+    if len(words) < 6 and len(base.split()) > 12:
+        all_words = base.split()
+        summary = " ".join(all_words[:12])
         summary = summary[0].upper() + summary[1:]
     return wrap_two_lines(summary or f"{streamer} Moment")
 
@@ -387,9 +392,9 @@ def process_clip(clip, face_config):
     if layout == "split_bottom":
         seam = 1920 - face_h
         if not cap_y:
-            cap_y = str(seam - 260)
+            cap_y = str(seam - 400)   # Captions tiefer, nah am Facecam-Strip
         if not head_y:
-            head_y = str(seam - 140)
+            head_y = str(seam - 800)  # Headline höher, über den Captions
     else:
         if not cap_y:
             cap_y = str(face_h - 89)

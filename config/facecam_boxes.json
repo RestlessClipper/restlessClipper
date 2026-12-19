@@ -3,5 +3,5 @@
   "papaplatte":  { "face": [1545, 15, 375, 264],  "face_h": 760, "cap_y": 760, "headline_y": 900 },
   "trymacs":     { "face": [1400, 408, 520, 385], "face_h": 800, "position": "bottom" },
   "montanablack88": { "face": [1240, 730, 680, 350], "face_h": 557, "position": "bottom" },
-  "rewinside":     { "face": [1425, 705, 420, 310], "face_h": 800, "position": "bottom" }
+  "rewinside":     { "face": [30, 30, 400, 300], "face_h": 600, "position": "bottom", "cap_y": 560, "headline_y": 320 }
 }
