@@ -296,7 +296,7 @@ def summarize(text, streamer, game):
                         {"role": "system", "content": "Formuliere eine knappe deutsche TikTok-Headline als Zusammenfassung des Clips: maximal 7 Woerter, ein Satz, ohne Anfuehrungszeichen, ohne Emoji, in Satz-Schreibweise."},
                         {"role": "user", "content": f"Streamer: {streamer}, Spiel: {game}\nTranskript: {text[:1500]}"},
                     ],
-                    "max_tokens": 300, "temperature": 0.3,
+                    "max_tokens": 1000, "temperature": 0.3,
                     "reasoning": {"exclude": True},
                 },
                 method="POST",
@@ -319,21 +319,18 @@ def summarize(text, streamer, game):
                 return wrap_two_lines(clean)
         except Exception as e:
             print(f"  OpenRouter-Summary fehlgeschlagen ({e}), Fallback aktiv")
-    # Extraktiv-Fallback: nimm ersten kompletten Satz mit >=6 Wörtern, bis max. 12 Wörter
+    # Extraktiv-Fallback: sauberer deutscher Satz, 6–8 Wörter, keine Transkript-Nonsens
     # Filtere Sätze mit deutschen Schimpfwörtern für saubere Headlines
     bad_pattern = re.compile(r"schei[ßs]e|verpass|arsch|fick|idiot|dumm", re.IGNORECASE)
-    sentences = [s.strip() for s in re.split(r"[.!?]+", text) if len(s.split()) >= 6 and not bad_pattern.search(s.strip())]
-    base = sentences[0] if sentences else text.strip()
-    words = base.split()[:12]
-    summary = " ".join(words)
-    if summary:
-        summary = summary[0].upper() + summary[1:]
-    # Falls zu kurz: weiteres Vokabular aus dem ersten Satz nachfüllen
-    if len(words) < 6 and len(base.split()) > 12:
-        all_words = base.split()
-        summary = " ".join(all_words[:12])
-        summary = summary[0].upper() + summary[1:]
-    return wrap_two_lines(summary or f"{streamer} Moment")
+    sentences = [s.strip() for s in re.split(r"[.!?]+", text)
+                 if 6 <= len(s.split()) <= 8 and not bad_pattern.search(s.strip())]
+    base = sentences[0] if sentences else ""
+    if base:
+        summary = base[0].upper() + base[1:]
+    else:
+        # Letzter Ausweg: sauberer Default basierend auf Streamer + Spiel
+        summary = f"{streamer} spielt {game}"
+    return wrap_two_lines(summary)
 
 
 class SkipClip(Exception):
