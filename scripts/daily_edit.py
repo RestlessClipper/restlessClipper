@@ -133,6 +133,72 @@ def detect_face(video):
         return None
 
 
+def validate_facecam_in_video(video, expected_face_box=None):
+    """Prüft, ob im Video eine Facecam-Sichtbarkeit vorliegt.
+
+    Args:
+        video: Pfad zur Videodatei
+        expected_face_box: Optional [x, y, w, h] in 1920x1080 Koordinaten
+            aus der Config. Wenn angegeben, wird geprüft, ob ein Gesicht
+            in dieser Region erkannt wird. Wenn None, wird nur geprüft,
+            ob irgendwo im Video ein Gesicht vorhanden ist.
+
+    Returns:
+        True wenn Facecam-Sichtbarkeit bestätigt, False wenn der Clip
+        Fullscreen-ohne-Facecam ist (reines Gameplay).
+    """
+    import cv2
+    cap = cv2.VideoCapture(str(video))
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 1920
+    H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or 1080
+
+    cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    cascade_profile = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_profileface.xml")
+
+    # Fallback: existiert irgendwo ein Gesicht?
+    any_face = False
+    found_in_region = False
+
+    # Alle 20% bis 90% des Videos prüfen
+    for frac in (0.2, 0.5, 0.8):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * frac))
+        ok, frame = cap.read()
+        if not ok:
+            continue
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        faces = cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(40, 40))
+        if len(faces) == 0:
+            faces = cascade_profile.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(40, 40))
+
+        if len(faces) > 0:
+            any_face = True
+            # Wenn eine erwartete Region gegeben wurde: prüfe, ob ein Gesicht
+            # darin liegt
+            if expected_face_box is not None:
+                rx, ry, rw, rh = expected_face_box
+                # Region etwas erweitern für Headset/Rand
+                search_x = max(0, rx - int(rw * 0.2))
+                search_y = max(0, ry - int(rh * 0.2))
+                search_w = min(W - search_x, int(rw * 1.4))
+                search_h = min(H - search_y, int(rh * 1.4))
+                for (fx, fy, fw, fh) in faces:
+                    if (search_x <= fx <= search_x + search_w and
+                        search_y <= fy <= search_y + search_h):
+                        found_in_region = True
+                        break
+            else:
+                any_face = True
+
+    cap.release()
+
+    if expected_face_box is not None:
+        # Mit erwarteter Region: nur wenn Gesicht darin erkannt → Split zulassen
+        return found_in_region
+    # Ohne erwartete Region: irgendein Gesicht reicht (für Streamer ohne Config)
+    return any_face
+
+
 def transcribe(video, workdir, streamer, game):
     prompt = f"Der Streamer {streamer} spricht Deutsch. Spiel: {game}."
     try:
@@ -248,13 +314,25 @@ def process_clip(clip, face_config):
 
     cfg = face_config.get(streamer)
     layout = "split"
+
+    # ---------- Unterscheidung Clip-Art ----------
+    # Ein Clip wird nur als Split-Clip behandelt, wenn die Quelle
+    # tatsaechlich eine Facecam-Region enthält. Ein reiner Fullscreen-Clip
+    # (nur Gameplay oder nur Gesicht, kein Split) wird übersprungen und
+    # später über einen separaten Edit-Weg behandelt (Referenzen folgen).
     if cfg:
         face_box, face_h = cfg["face"], int(cfg["face_h"])
         cap_y = str(cfg.get("cap_y", "")) or None
         head_y = str(cfg.get("headline_y", "")) or None
         if cfg.get("position") == "bottom":
             layout = "split_bottom"
-        print(f"  Face-Config: {face_box} face_h={face_h} layout={layout}")
+        # Gesicht prüfen: muss in der Config-Region erkannt werden.
+        # Wird kein Gesicht in der erwarteten Region gefunden, ist der Clip
+        # ein Fullscreen-Clip (auch wenn woanders im Video ein Gesicht ist)
+        # und wird übersprungen.
+        if not validate_facecam_in_video(src, expected_face_box=face_box):
+            raise SkipClip("kein Gesicht in der Facecam-Region erkannt -> Fullscreen-Clip, kein Split-Layout")
+        print(f"  Face-Config: {face_box} face_h={face_h} layout={layout} (Facecam im Clip bestätigt)")
     else:
         det = detect_face(src)
         if not det or not det.get("face"):
