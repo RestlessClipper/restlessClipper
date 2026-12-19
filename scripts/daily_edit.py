@@ -429,7 +429,7 @@ def process_clip(clip, face_config):
     _heartbeat("Video-Render laeuft")
     try:
         subprocess.run([sys.executable, str(ROOT / "scripts" / "render_edited.py")],
-                       check=True, env=env, capture_output=True, timeout=1800)
+                       check=True, env=env, capture_output=True, timeout=3600)
     finally:
         _stop_heartbeat()
 

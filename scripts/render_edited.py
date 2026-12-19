@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-Rendert einen editierten Clip: Split-Layout (Facecam oben, Spiel unten) +
-PNG-Caption-Overlays (aus make_caption_pngs.py) + Loudnorm-Audio.
+Rendert einen editierten Clip: Split-Layout (Facecam unten / oben) +
+PNG-Caption-Overlays (einmalig als ffconcat-Timeline überlagert) +
+Loudnorm-Audio.
 
 Env:
   SOURCE_VIDEO   Quell-MP4 (16:9)
   OUT_VIDEO      Ziel-MP4 (Default ./out_edited.mp4)
   CAPTION_DIR    Ordner mit PNGs + manifest.json (Default ./caption_pngs)
   OFFSET_SEC     Sekunden vom Anfang abschneiden (Default 0)
-  FACE_CROP      "w:h:x:y" Facecam-Ausschnitt (Facecam-Strip oben)
-  SCREEN_CROP    "w:h:x:y" Spiel-Ausschnitt (unten)
+  FACE_CROP      "w:h:x:y" Facecam-Ausschnitt
+  SCREEN_CROP    "w:h:x:y" Spiel-Ausschnitt
   FACE_H         Hoehe des Facecam-Strips im Zielbild (Default 634)
+  LAYOUT         split | split_bottom | cover | letterbox (Default split)
 """
 import json
 import os
@@ -26,10 +28,11 @@ FACE_CROP = os.environ.get("FACE_CROP", "416:245:1452:30")
 SCREEN_CROP = os.environ.get("SCREEN_CROP", "907:1080:490:0")
 FACE_H = int(os.environ.get("FACE_H", "634"))
 SCREEN_H = 1920 - FACE_H
+LAYOUT = os.environ.get("LAYOUT", "split")  # split | split_bottom | cover | letterbox
 
 manifest = json.loads((CAP_DIR / "manifest.json").read_text(encoding="utf-8"))
 
-# Dauer des getrimmten Videos (fuer Fade-out)
+# Dauer des getrimmten Videos (fuer Fade-out und ffconcat-Liste)
 probe = subprocess.run(
     ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", SOURCE],
     capture_output=True, text=True, check=True,
@@ -37,14 +40,50 @@ probe = subprocess.run(
 duration = float(probe.stdout.strip()) - OFFSET
 fade_out = max(0.0, duration - 0.4)
 
-cmd = ["ffmpeg", "-y", "-ss", str(OFFSET), "-i", SOURCE]
-for entry in manifest:
-    cmd += ["-loop", "1", "-framerate", "30", "-i", str(CAP_DIR / entry["png"])]
+# --- ffconcat-Timeline der Caption-PNGs statt 89+ Overlay-Stufen ---
+# Damit laeuft jedes Frame durch EIN Overlay statt durch N sequenzielle.
+# Lücken zwischen Captions werden mit transparentem Blank-PNG gefüllt.
+from PIL import Image
+blank_path = CAP_DIR / "blank.png"
+if not blank_path.exists():
+    Image.new("RGBA", (1080, 1920), (0, 0, 0, 0)).save(blank_path)
 
-LAYOUT = os.environ.get("LAYOUT", "split")  # split | cover | letterbox
+entries = sorted(manifest, key=lambda e: float(e["start"]))
+lines = ["ffconcat version 1.0"]
+t = 0.0
+for e in entries:
+    start = float(e["start"])
+    end = float(e["end"])
+    if end >= 9000:  # Headline: bis video-Ende
+        end = duration
+    if start > t + 0.01:
+        lines.append(f"file '{blank_path.name}'")
+        lines.append(f"duration {start - t:.3f}")
+    if start < duration:
+        d = max(0.04, min(end, duration) - start)
+        lines.append(f"file '{e['png']}'")
+        lines.append(f"duration {d:.3f}")
+        t = min(end, duration)
+if t < duration - 0.01:
+    lines.append(f"file '{blank_path.name}'")
+    lines.append(f"duration {duration - t:.3f}")
+# Concat-Quirk: letzte Datei nochmal auflisten (ihre duration wird sonst ignoriert)
+last_png = entries[-1]["png"] if entries else blank_path.name
+lines.append(f"file '{last_png}'")
+list_path = CAP_DIR / "captions.ffconcat"
+list_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+headline_png = CAP_DIR / "headline.png"
+
+# --- ffmpeg Kommando ---
+cmd = ["ffmpeg", "-y", "-ss", str(OFFSET), "-i", SOURCE,
+       "-f", "concat", "-safe", "0", "-i", str(list_path)]
+if headline_png.exists():
+    cmd += ["-i", str(headline_png)]
+
 fade_v = f"fps=30,fade=t=in:st=0:d=0.3,fade=t=out:st={fade_out:.2f}:d=0.4"
+
 if LAYOUT == "cover":
-    # Facecam-Fullscreen: 9:16-Ausschnitt um COVER_CX (Gesichtsmitte); COVER_W/H/X/Y optional fix
     cx = int(os.environ.get("COVER_CX", "960"))
     cw = int(os.environ.get("COVER_W", "608"))
     ch = int(os.environ.get("COVER_H", "1080"))
@@ -56,32 +95,32 @@ elif LAYOUT == "letterbox":
         f"[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
         f"pad=1080:1920:(ow-iw)/2:(oh-ih)/2,{fade_v}[v0]"
     )
-elif LAYOUT == "split_bottom":
-    # Gespiegeltes Split: Spiel oben, Facecam-Strip unten
-    fw, fh, fx, fy = FACE_CROP.split(":")
-    sw, sh, sx, sy = SCREEN_CROP.split(":")
-    graph = (
-        f"[0:v]split=2[fa][ga];"
-        f"[fa]crop={fw}:{fh}:{fx}:{fy},scale=1080:{FACE_H}:flags=lanczos[bot];"
-        f"[ga]crop={sw}:{sh}:{sx}:{sy},scale=1080:{SCREEN_H}:flags=lanczos[top];"
-        f"[top][bot]vstack=inputs=2,{fade_v}[v0]"
-    )
 else:
     fw, fh, fx, fy = FACE_CROP.split(":")
     sw, sh, sx, sy = SCREEN_CROP.split(":")
-    graph = (
-        f"[0:v]split=2[fa][ga];"
-        f"[fa]crop={fw}:{fh}:{fx}:{fy},scale=1080:{FACE_H}:flags=lanczos[top];"
-        f"[ga]crop={sw}:{sh}:{sx}:{sy},scale=1080:{SCREEN_H}:flags=lanczos[bot];"
-        f"[top][bot]vstack=inputs=2,{fade_v}[v0]"
-    )
-cur = "v0"
-for i, entry in enumerate(manifest, start=1):
-    nxt = f"ov{i}"
-    end = entry["end"]
-    enable = f"between(t,{entry['start']:.3f},{end:.3f})" if end < 9000 else "1"
-    graph += f";[{cur}][{i}:v]overlay=0:0:enable='{enable}'[{nxt}]"
-    cur = nxt
+    if LAYOUT == "split_bottom":
+        graph = (
+            f"[0:v]split=2[fa][ga];"
+            f"[fa]crop={fw}:{fh}:{fx}:{fy},scale=1080:{FACE_H}:flags=lanczos[bot];"
+            f"[ga]crop={sw}:{sh}:{sx}:{sy},scale=1080:{SCREEN_H}:flags=lanczos[top];"
+            f"[top][bot]vstack=inputs=2,{fade_v}[v0]"
+        )
+    else:
+        graph = (
+            f"[0:v]split=2[fa][ga];"
+            f"[fa]crop={fw}:{fh}:{fx}:{fy},scale=1080:{FACE_H}:flags=lanczos[top];"
+            f"[ga]crop={sw}:{sh}:{sx}:{sy},scale=1080:{SCREEN_H}:flags=lanczos[bot];"
+            f"[top][bot]vstack=inputs=2,{fade_v}[v0]"
+        )
+
+# Eine einzige Caption-Ebene (concat-Timeline) ueber das Split-Layout legen
+graph += f";[1:v]fps=30,format=rgba[capstream];[v0][capstream]overlay=0:0[vg]"
+cur = "vg"
+# Headline-Box obenauf (immer sichtbar, entspricht Original mit enable='between(t,0,9999)')
+if headline_png.exists():
+    graph += f";[vg][2:v]overlay=0:0[vg]"
+    cur = "vg"
+
 graph += f";[0:a]loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.3,afade=t=out:st={fade_out:.2f}:d=0.4[a]"
 
 cmd += [
