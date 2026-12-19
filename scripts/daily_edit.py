@@ -21,6 +21,8 @@ import os
 import re
 import subprocess
 import sys
+import threading
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -33,6 +35,27 @@ MIN_DURATION = float(os.environ.get("MIN_DURATION", "20"))
 MAX_AGE_HOURS = float(os.environ.get("MAX_AGE_HOURS", "48"))
 FORCE_CLIP_ID = os.environ.get("CLIP_ID", "")
 FONT_PATH = ROOT / "fonts" / "Montserrat-ExtraBold.ttf"
+
+# --- Heartbeat / Progress Logging ---
+_HEARTBEAT_STOP = threading.Event()
+_HEARTBEAT_THREAD = None
+
+
+def _heartbeat(msg: str = "arbeite..."):
+    """Gibt alle 30s ein Lebenszeichen aus, damit CI-Runner nicht abschaltet."""
+    def _run():
+        while not _HEARTBEAT_STOP.wait(30):
+            print(f"  [heartbeat] {msg}", flush=True)
+    global _HEARTBEAT_THREAD
+    _HEARTBEAT_STOP.clear()
+    _HEARTBEAT_THREAD = threading.Thread(target=_run, daemon=True)
+    _HEARTBEAT_THREAD.start()
+
+
+def _stop_heartbeat():
+    _HEARTBEAT_STOP.set()
+    if _HEARTBEAT_THREAD:
+        _HEARTBEAT_THREAD.join(timeout=1)
 
 
 def _curl_json(url, payload=None, method="GET", extra_headers=None):
@@ -218,9 +241,14 @@ def transcribe(video, workdir, streamer, game):
         from faster_whisper import WhisperModel
 
         model = WhisperModel(os.environ.get("WHISPER_MODEL", "small"), device="cpu", compute_type="int8")
-        segments, _info = model.transcribe(
-            str(video), language="de", word_timestamps=True, vad_filter=True, initial_prompt=prompt
-        )
+        import concurrent.futures
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+            fut = ex.submit(model.transcribe,
+                             str(video), language="de", word_timestamps=True, vad_filter=True, initial_prompt=prompt)
+            try:
+                segments, _info = fut.result(timeout=900)
+            except concurrent.futures.TimeoutError:
+                raise RuntimeError(f"Whisper-Transkription Timeout nach 900s fuer {video}")
         data = {"segments": []}
         for seg in segments:
             data["segments"].append({
@@ -317,11 +345,15 @@ def process_clip(clip, face_config):
         return True
 
     src = workdir / "src.mp4"
-    subprocess.run(
-        ["yt-dlp", "-f", "best[ext=mp4]/best", "--merge-output-format", "mp4",
-         "-o", str(workdir / "src.%(ext)s"), clip["source_url"]],
-        check=True, capture_output=True, timeout=900,
-    )
+    _heartbeat("yt-dlp download laeuft")
+    try:
+        subprocess.run(
+            ["yt-dlp", "-f", "best[ext=mp4]/best", "--merge-output-format", "mp4",
+             "-o", str(workdir / "src.%(ext)s"), clip["source_url"]],
+            check=True, capture_output=True, timeout=900,
+        )
+    finally:
+        _stop_heartbeat()
     if not src.exists():
         src = next(workdir.glob("src.*"))
 
@@ -364,7 +396,11 @@ def process_clip(clip, face_config):
         if not head_y:
             head_y = str(face_h + 31)
 
-    transcript_path = transcribe(src, workdir, streamer, game)
+    _heartbeat("Transkription (Whisper) laeuft")
+    try:
+        transcript_path = transcribe(src, workdir, streamer, game)
+    finally:
+        _stop_heartbeat()
     data = json.loads(transcript_path.read_text(encoding="utf-8"))
     all_words = [w for s in data.get("segments", []) for w in (s.get("words") or []) if w.get("word", "").strip()]
     if not all_words:
@@ -378,16 +414,24 @@ def process_clip(clip, face_config):
     env = dict(os.environ,
                TRANSCRIPT=str(transcript_path), OUT_DIR=str(caps_dir), FONT=str(FONT_PATH),
                OFFSET_SEC=str(offset), HEADLINE=headline, CAP_Y=cap_y, HEADLINE_Y=head_y)
-    subprocess.run([sys.executable, str(ROOT / "scripts" / "make_caption_pngs.py")],
-                   check=True, env=env, capture_output=True, timeout=600)
+    _heartbeat("Caption-PNGs rendern")
+    try:
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "make_caption_pngs.py")],
+                       check=True, env=env, capture_output=True, timeout=600)
+    finally:
+        _stop_heartbeat()
 
     out_video = workdir / "edited.mp4"
     env = dict(os.environ,
                SOURCE_VIDEO=str(src), OUT_VIDEO=str(out_video), CAPTION_DIR=str(caps_dir),
                OFFSET_SEC=str(offset), LAYOUT=layout,
                FACE_CROP=face_crop, SCREEN_CROP=screen_crop, FACE_H=str(face_h))
-    subprocess.run([sys.executable, str(ROOT / "scripts" / "render_edited.py")],
-                   check=True, env=env, capture_output=True, timeout=1800)
+    _heartbeat("Video-Render laeuft")
+    try:
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "render_edited.py")],
+                       check=True, env=env, capture_output=True, timeout=1800)
+    finally:
+        _stop_heartbeat()
 
     pres = api_post("/api/zernio/presign", {"filename": f"clip_{cid}_edited.mp4", "contentType": "video/mp4"})
     put = subprocess.run(
