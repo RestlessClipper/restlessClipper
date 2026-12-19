@@ -30,7 +30,7 @@ jobs:
           API_BASE: ${{ secrets.WORKER_API_BASE }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           CLIP_ID: ${{ inputs.clip_id }}
-          LIMIT_PER_RUN: '2'
+          LIMIT_PER_RUN: '1'
           MIN_DURATION: '20'
           WORK_DIR: /tmp/gta-edit
           WHISPER_MODEL: tiny
