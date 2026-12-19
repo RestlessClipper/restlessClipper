@@ -316,6 +316,15 @@ def summarize(text, streamer, game):
                 print("  OpenRouter-Antwort ohne Inhalt, Fallback aktiv", flush=True)
                 raise RuntimeError("empty openrouter content")
             if 0 < len(clean) <= 60:
+                # Validierung: kein einfacher Transkript-Satz (max. 2 gemeinsame
+                # Worter mit Transkript, ausgenommen Streamer/Spielname)
+                content_words = set(clean.lower().split())
+                transcript_words = set(text.lower().split())
+                allowed = {w for w in (streamer, game) if w}
+                common = (content_words & transcript_words) - allowed
+                if len(common) > 2:
+                    print(f"  OpenRouter-Content zu nah am Transkript ({common}), Fallback aktiv", flush=True)
+                    raise RuntimeError("content too similar to transcript")
                 return wrap_two_lines(clean)
         except Exception as e:
             print(f"  OpenRouter-Summary fehlgeschlagen ({e}), Fallback aktiv")
