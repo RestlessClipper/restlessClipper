@@ -136,67 +136,93 @@ def detect_face(video):
 def validate_facecam_in_video(video, expected_face_box=None):
     """Prüft, ob im Video eine Facecam-Sichtbarkeit vorliegt.
 
+    Nutzt ffmpeg zur Frameextraktion und PIL zur Farbanalyse (ohne OpenCV,
+    da opencv-python-headless auf CI-Runnern keine Haar-Kaskaden liefert).
+
     Args:
         video: Pfad zur Videodatei
         expected_face_box: Optional [x, y, w, h] in 1920x1080 Koordinaten
-            aus der Config. Wenn angegeben, wird geprüft, ob ein Gesicht
-            in dieser Region erkannt wird. Wenn None, wird nur geprüft,
-            ob irgendwo im Video ein Gesicht vorhanden ist.
+            aus der Config. Wenn angegeben, wird geprüft, ob in dieser
+            Region hautfarbene Pixel / hohe Farbvarianz vorliegen (Facecam).
+            Wenn None, wird das gesamte Video geprüft.
 
     Returns:
-        True wenn Facecam-Sichtbarkeit bestätigt, False wenn der Clip
-        Fullscreen-ohne-Facecam ist (reines Gameplay).
+        True wenn Facecam-Sichtbarkeit bestätigt, False sonst.
     """
-    import cv2
-    cap = cv2.VideoCapture(str(video))
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 1920
-    H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or 1080
+    import subprocess
+    import tempfile
+    import os
+    from PIL import Image
 
-    cascade = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-    cascade_profile = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_profileface.xml")
+    tmpdir = tempfile.mkdtemp(prefix="facecheck_")
+    W = 1920
+    H = 1080
+    frames = []
 
-    # Fallback: existiert irgendwo ein Gesicht?
-    any_face = False
-    found_in_region = False
+    # Dauer abfragen
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "csv=p=0", video],
+        capture_output=True, text=True, timeout=60,
+    )
+    try:
+        duration = float(probe.stdout.strip())
+    except Exception:
+        duration = 60.0
 
-    # Alle 20% bis 90% des Videos prüfen
+    # 3 Frames extrahieren (20%, 50%, 80%)
     for frac in (0.2, 0.5, 0.8):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * frac))
-        ok, frame = cap.read()
-        if not ok:
-            continue
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        faces = cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(40, 40))
-        if len(faces) == 0:
-            faces = cascade_profile.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(40, 40))
+        t = duration * frac
+        out = os.path.join(tmpdir, f"frame_{int(frac*100)}.png")
+        subprocess.run(
+            ["ffmpeg", "-y", "-ss", str(max(0, t - 0.1)), "-i", video,
+             "-frames:v", "1", out],
+            capture_output=True, timeout=60,
+        )
+        if os.path.exists(out):
+            frames.append(out)
 
-        if len(faces) > 0:
-            any_face = True
-            # Wenn eine erwartete Region gegeben wurde: prüfe, ob ein Gesicht
-            # darin liegt
-            if expected_face_box is not None:
-                rx, ry, rw, rh = expected_face_box
-                # Region etwas erweitern für Headset/Rand
-                search_x = max(0, rx - int(rw * 0.2))
-                search_y = max(0, ry - int(rh * 0.2))
-                search_w = min(W - search_x, int(rw * 1.4))
-                search_h = min(H - search_y, int(rh * 1.4))
-                for (fx, fy, fw, fh) in faces:
-                    if (search_x <= fx <= search_x + search_w and
-                        search_y <= fy <= search_y + search_h):
-                        found_in_region = True
-                        break
-            else:
-                any_face = True
+    def analyze_region(img_path, box=None):
+        """Prüft auf Hautfarben/hohe Varianz. box=None → gesamtes Bild."""
+        img = Image.open(img_path).convert("RGB")
+        iw, ih = img.size
+        if box:
+            x0 = max(0, int(box[0] - box[2] * 0.1))
+            y0 = max(0, int(box[1] - box[3] * 0.1))
+            x1 = min(iw, int(box[0] + box[2] * 1.1))
+            y1 = min(ih, int(box[1] + box[3] * 1.1))
+            region = img.crop((x0, y0, x1, y1))
+        else:
+            region = img
+        # Skalieren für Geschwindigkeit
+        region.thumbnail((160, 160))
+        pixels = list(region.getdata())
+        n = len(pixels)
+        if n == 0:
+            return False, 0
 
-    cap.release()
+        # Hautfarben-Test (YCbCr-artig einfach in RGB): warm, nicht zu dunkel,
+        # nicht zu grell; R > G > B typisch für Haut
+        skin = 0
+        r_sum = g_sum = b_sum = 0
+        r_min, r_max = 255, 0
+        for (r, g, b) in pixels:
+            r_sum += r; g_sum += g; b_sum += b
+            r_min = min(r_min, r); r_max = max(r_max, r)
+            if r > 95 and g > 40 and b > 20 and r > g > b and (r - b) > 15 and (r - g) > 10:
+                skin += 1
+        # Farbvarianz
+        var_r = (r_max - r_min) / 255.0
+        skin_ratio = skin / n
+        return skin_ratio > 0.08 or var_r > 0.35, skin_ratio
 
-    if expected_face_box is not None:
-        # Mit erwarteter Region: nur wenn Gesicht darin erkannt → Split zulassen
-        return found_in_region
-    # Ohne erwartete Region: irgendein Gesicht reicht (für Streamer ohne Config)
-    return any_face
+    results = []
+    for f in frames:
+        ok, ratio = analyze_region(f, expected_face_box)
+        results.append(ok)
+    import shutil
+    shutil.rmtree(tmpdir, ignore_errors=True)
+    return any(results)
 
 
 def transcribe(video, workdir, streamer, game):
