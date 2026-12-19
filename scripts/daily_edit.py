@@ -319,17 +319,8 @@ def summarize(text, streamer, game):
                 return wrap_two_lines(clean)
         except Exception as e:
             print(f"  OpenRouter-Summary fehlgeschlagen ({e}), Fallback aktiv")
-    # Extraktiv-Fallback: sauberer deutscher Satz, 6–8 Wörter, keine Transkript-Nonsens
-    # Filtere Sätze mit deutschen Schimpfwörtern für saubere Headlines
-    bad_pattern = re.compile(r"schei[ßs]e|verpass|arsch|fick|idiot|dumm", re.IGNORECASE)
-    sentences = [s.strip() for s in re.split(r"[.!?]+", text)
-                 if 6 <= len(s.split()) <= 8 and not bad_pattern.search(s.strip())]
-    base = sentences[0] if sentences else ""
-    if base:
-        summary = base[0].upper() + base[1:]
-    else:
-        # Letzter Ausweg: sauberer Default basierend auf Streamer + Spiel
-        summary = f"{streamer} spielt {game}"
+    # Extraktiv-Fallback: immer sauberer Default, nie Transkript-Nonsens
+    summary = f"{streamer} spielt {game}"
     return wrap_two_lines(summary)
 
 
