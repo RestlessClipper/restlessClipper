@@ -120,19 +120,6 @@ def compute_crops(face_box, face_h):
     return face_crop, screen_crop
 
 
-def detect_face(video):
-    out = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "detect_facecam.py"), str(video)],
-        capture_output=True, text=True, timeout=300,
-    )
-    if out.returncode != 0:
-        return None
-    try:
-        return json.loads(out.stdout.strip())
-    except Exception:
-        return None
-
-
 def validate_facecam_in_video(video, expected_face_box=None):
     """Prüft, ob im Video eine Facecam-Sichtbarkeit vorliegt.
 
@@ -360,22 +347,8 @@ def process_clip(clip, face_config):
             raise SkipClip("kein Gesicht in der Facecam-Region erkannt -> Fullscreen-Clip, kein Split-Layout")
         print(f"  Face-Config: {face_box} face_h={face_h} layout={layout} (Facecam im Clip bestätigt)")
     else:
-        det = detect_face(src)
-        if not det or not det.get("face"):
-            raise SkipClip("keine Facecam erkannt und keine Config vorhanden")
-        face_box, face_h = det["face"], int(det["face_h"])
-        # Split-Guard: Facecam muss an einer Kante sitzen (oben oder unten),
-        # sonst Fullscreen-Clip (z.B. nur Gesicht mittig) -> kein Split.
-        fcy = face_box[1] + face_box[3] / 2
-        if fcy > 540:
-            fcx = face_box[0] + face_box[2] / 2
-            if face_box[1] + face_box[3] < 760 or (560 < fcx < 1360):
-                raise SkipClip(f"Face-Region nicht an Unterkante/Ecke (y={face_box[1]}, cx={fcx:.0f}), kein Split-Layout")
-            layout = "split_bottom"
-        elif face_box[1] > 250:
-            raise SkipClip(f"Face-Region nicht oben (y={face_box[1]}), kein Split-Layout")
-        cap_y = head_y = None
-        print(f"  Face erkannt: {face_box} face_h={face_h} layout={layout}")
+        # Kein Config-Eintrag für diesen Streamer -> Skip (kein OpenCV-Fallback)
+        raise SkipClip("kein Facecam-Config für Streamer -> kein Split-Layout möglich")
 
     face_h = (face_h // 2) * 2  # gerade Werte noetig fuer yuv420p (sonst bricht ffmpeg ab)
     face_crop, screen_crop = compute_crops(face_box, face_h)
