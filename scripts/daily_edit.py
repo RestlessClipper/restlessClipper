@@ -320,7 +320,9 @@ def summarize(text, streamer, game):
         except Exception as e:
             print(f"  OpenRouter-Summary fehlgeschlagen ({e}), Fallback aktiv")
     # Extraktiv-Fallback: nimm ersten kompletten Satz mit >=6 Wörtern, bis max. 12 Wörter
-    sentences = [s.strip() for s in re.split(r"[.!?]+", text) if len(s.split()) >= 6]
+    # Filtere Sätze mit deutschen Schimpfwörtern für saubere Headlines
+    bad_pattern = re.compile(r"schei[ßs]e|verpass|arsch|fick|idiot|dumm", re.IGNORECASE)
+    sentences = [s.strip() for s in re.split(r"[.!?]+", text) if len(s.split()) >= 6 and not bad_pattern.search(s.strip())]
     base = sentences[0] if sentences else text.strip()
     words = base.split()[:12]
     summary = " ".join(words)
