@@ -143,96 +143,161 @@ def compute_crops(face_box, face_h):
     return face_crop, screen_crop
 
 
-def validate_facecam_in_video(video, expected_face_box=None):
-    """Prüft, ob im Video eine Facecam-Sichtbarkeit vorliegt.
+def validate_facecam_in_video(video, expected_face_box=None, face_h=None, layout=None):
+    """Robuste Facecam-Erkennung ohne OpenCV.
 
-    Nutzt ffmpeg zur Frameextraktion und PIL zur Farbanalyse (ohne OpenCV,
-    da opencv-python-headless auf CI-Runnern keine Haar-Kaskaden liefert).
+    Zwei Signale, die ODER-verknüpft werden (mindestens eines muss bestehen):
+
+    Signal A (Config-Box):
+        Hautton-Anteil > 0.08 in der erwarteten Box in >= 4 von 5 Frames.
+        Funktioniert, wenn die statische Config-Box auf den Clip passt.
+
+    Signal B (dynamischer Cluster):
+        Falls Signal A scheitert: Scannt das Frame in ein 4x3-Tile-Raster
+        und sucht nach einer persistenten Gruppe benachbarter Tiles mit
+        hohem Hautton-Anteil (> 0.20 in >= 4 von 5 Frames). Bei
+        split_bottom-Layouts (Facecam-Strip rechts) werden nur Tiles im
+        rechten Strip berücksichtigt; sonst überall.
+
+        Damit werden Clips erkannt, deren Facecam-Position von der
+        statischen Config abweicht (z. B. weil der Streamer die Kamera
+        zwischen Clips versetzt hat).
+
+    Der lose Farbvarianz-Fallback (> 0.35) ist entfernt - der hat
+    fast jedes farbige Gameplay als Facecam durchgewinkt.
 
     Args:
         video: Pfad zur Videodatei
-        expected_face_box: Optional [x, y, w, h] in 1920x1080 Koordinaten
-            aus der Config. Wenn angegeben, wird geprüft, ob in dieser
-            Region hautfarbene Pixel / hohe Farbvarianz vorliegen (Facecam).
-            Wenn None, wird das gesamte Video geprüft.
+        expected_face_box: [x, y, w, h] in 1920x1080 Koordinaten aus der
+            Config (optional).
+        face_h: Facecam-Strip-Höhe (aus Config, z. B. für split_bottom).
+        layout: "split" oder "split_bottom" (aus Config).
 
     Returns:
-        True wenn Facecam-Sichtbarkeit bestätigt, False sonst.
+        True wenn Facecam bestätigt, False sonst.
     """
     import subprocess
     import tempfile
     import os
+    import shutil
     from PIL import Image
 
     tmpdir = tempfile.mkdtemp(prefix="facecheck_")
-    W = 1920
-    H = 1080
-    frames = []
-
-    # Dauer abfragen
-    probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "csv=p=0", video],
-        capture_output=True, text=True, timeout=60,
-    )
     try:
-        duration = float(probe.stdout.strip())
-    except Exception:
-        duration = 60.0
-
-    # 3 Frames extrahieren (20%, 50%, 80%)
-    for frac in (0.2, 0.5, 0.8):
-        t = duration * frac
-        out = os.path.join(tmpdir, f"frame_{int(frac*100)}.png")
-        subprocess.run(
-            ["ffmpeg", "-y", "-ss", str(max(0, t - 0.1)), "-i", video,
-             "-frames:v", "1", out],
-            capture_output=True, timeout=60,
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "csv=p=0", video],
+            capture_output=True, text=True, timeout=60,
         )
-        if os.path.exists(out):
-            frames.append(out)
+        try:
+            duration = float(probe.stdout.strip())
+        except Exception:
+            duration = 60.0
 
-    def analyze_region(img_path, box=None):
-        """Prüft auf Hautfarben/hohe Varianz. box=None → gesamtes Bild."""
-        img = Image.open(img_path).convert("RGB")
-        iw, ih = img.size
-        if box:
-            x0 = max(0, int(box[0] - box[2] * 0.1))
-            y0 = max(0, int(box[1] - box[3] * 0.1))
-            x1 = min(iw, int(box[0] + box[2] * 1.1))
-            y1 = min(ih, int(box[1] + box[3] * 1.1))
+        # 5 Frames gleichmaessig verteilt extrahieren
+        frames = []
+        for frac in (0.1, 0.3, 0.5, 0.7, 0.9):
+            out = os.path.join(tmpdir, f"frame_{int(frac*100)}.png")
+            subprocess.run(
+                ["ffmpeg", "-y", "-ss", str(max(0, duration * frac - 0.1)), "-i", video,
+                 "-frames:v", "1", out],
+                capture_output=True, timeout=60,
+            )
+            if os.path.exists(out):
+                frames.append(out)
+        if len(frames) < 3:
+            print("    Facecam-Check: zu wenige Frames extrahiert", flush=True)
+            return False
+
+        def skin_ratio_in_box(img, box):
+            """Anteil hautfarbener Pixel in einer Region."""
+            iw, ih = img.size
+            sx, sy = iw / 1920.0, ih / 1080.0
+            x, y, w, h = box
+            mx, my = w * 0.1, h * 0.1  # 10% Rand
+            x0 = max(0, int((x - mx) * sx))
+            y0 = max(0, int((y - my) * sy))
+            x1 = min(iw, int((x + w + mx) * sx))
+            y1 = min(ih, int((y + h + my) * sy))
             region = img.crop((x0, y0, x1, y1))
-        else:
-            region = img
-        # Skalieren für Geschwindigkeit
-        region.thumbnail((160, 160))
-        pixels = list(region.getdata())
-        n = len(pixels)
-        if n == 0:
-            return False, 0
+            region.thumbnail((200, 200))
+            pixels = list(region.getdata())
+            if not pixels:
+                return 0.0
+            skin = 0
+            for (r, g, b) in pixels:
+                # Haut: warm, R > G > B, nicht zu dunkel, nicht zu grell
+                if r > 95 and g > 40 and b > 20 and r > g > b and (r - b) > 15 and (r - g) > 10:
+                    skin += 1
+            return skin / len(pixels)
 
-        # Hautfarben-Test (YCbCr-artig einfach in RGB): warm, nicht zu dunkel,
-        # nicht zu grell; R > G > B typisch für Haut
-        skin = 0
-        r_sum = g_sum = b_sum = 0
-        r_min, r_max = 255, 0
-        for (r, g, b) in pixels:
-            r_sum += r; g_sum += g; b_sum += b
-            r_min = min(r_min, r); r_max = max(r_max, r)
-            if r > 95 and g > 40 and b > 20 and r > g > b and (r - b) > 15 and (r - g) > 10:
-                skin += 1
-        # Farbvarianz
-        var_r = (r_max - r_min) / 255.0
-        skin_ratio = skin / n
-        return skin_ratio > 0.08 or var_r > 0.35, skin_ratio
+        def tile_ratios(img, tw=4, th=3):
+            """Skin-Ratio pro Tile eines 4x3-Rasters."""
+            w, h = img.size
+            xs = [i * w // tw for i in range(tw + 1)]
+            ys = [i * h // th for i in range(th + 1)]
+            out = {}
+            for r in range(th):
+                for c in range(tw):
+                    box = (xs[c], ys[r], xs[c + 1] - xs[c], ys[r + 1] - ys[r])
+                    out[(r, c)] = skin_ratio_in_box(img, box)
+            return out
 
-    results = []
-    for f in frames:
-        ok, ratio = analyze_region(f, expected_face_box)
-        results.append(ok)
-    import shutil
-    shutil.rmtree(tmpdir, ignore_errors=True)
-    return any(results)
+        bottom = layout == "split_bottom"
+        strip_x_min = (1920 - face_h) if (bottom and face_h) else None
+
+        def tile_in_strip(r, c, tw=4):
+            if not bottom or strip_x_min is None:
+                return True
+            # Tile ist im rechten Strip, wenn seine linke Kante >= Strip-Beginn
+            return c * (1920 // tw) >= strip_x_min * 0.9
+
+        # ---------- Signal A: Config-Box ----------
+        signal_a = False
+        if expected_face_box:
+            votes, total = 0, 0
+            for f in frames:
+                img = Image.open(f).convert("RGB")
+                sr = skin_ratio_in_box(img, expected_face_box)
+                total += 1
+                votes += 1 if sr >= 0.08 else 0
+                print(f"    Box-Frame: skin={sr:.2f} -> {'OK' if sr >= 0.08 else '-'}", flush=True)
+            signal_a = total > 0 and votes >= total - 1
+            print(f"    Signal A (Config-Box): {votes}/{total} -> {'JA' if signal_a else 'nein'}", flush=True)
+        if signal_a:
+            return True
+
+        # ---------- Signal B: dynamischer Cluster ----------
+        threshold = 0.20
+        persistent = {}  # (r,c) -> anzahl Frames mit hohem Skin
+        for f in frames:
+            img = Image.open(f).convert("RGB")
+            tr = tile_ratios(img)
+            for key, sr in tr.items():
+                if sr > threshold:
+                    persistent[key] = persistent.get(key, 0) + 1
+
+        required_frames = len(frames) - 1  # max. 1 Ausreisser
+        cluster_tiles = {k for k, v in persistent.items()
+                         if v >= required_frames and tile_in_strip(*k)}
+        print(f"    Signal B: persistente High-Skin-Tiles: "
+              f"{sorted(cluster_tiles)}", flush=True)
+
+        # Cluster = mind. 2 benachbarte persistente Tiles
+        def neighbors(tile):
+            r, c = tile
+            return [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)]
+
+        signal_b = False
+        for t in cluster_tiles:
+            if any(n in cluster_tiles for n in neighbors(t)):
+                signal_b = True
+                break
+
+        print(f"    Signal B (dynamischer Cluster): {'JA' if signal_b else 'nein'}", flush=True)
+        return signal_b
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 def transcribe(video, workdir, streamer, game):
@@ -398,7 +463,7 @@ def process_clip(clip, face_config):
         # Wird kein Gesicht in der erwarteten Region gefunden, ist der Clip
         # ein Fullscreen-Clip (auch wenn woanders im Video ein Gesicht ist)
         # und wird übersprungen.
-        if not validate_facecam_in_video(src, expected_face_box=face_box):
+        if not validate_facecam_in_video(src, expected_face_box=face_box, face_h=face_h, layout=layout):
             raise SkipClip("kein Gesicht in der Facecam-Region erkannt -> Fullscreen-Clip, kein Split-Layout")
         print(f"  Face-Config: {face_box} face_h={face_h} layout={layout} (Facecam im Clip bestätigt)")
     else:
