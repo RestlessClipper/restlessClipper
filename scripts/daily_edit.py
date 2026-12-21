@@ -316,12 +316,17 @@ def summarize(text, streamer, game):
                 print("  OpenRouter-Antwort ohne Inhalt, Fallback aktiv", flush=True)
                 raise RuntimeError("empty openrouter content")
             if 0 < len(clean) <= 60:
-                # Validierung: kein einfacher Transkript-Satz (max. 2 gemeinsame
-                # Worter mit Transkript, ausgenommen Streamer/Spielname)
+                # Validierung: kein einfacher Transkript-Satz (maximal 2 gemeinsame
+                # Worter mit Transkript, ausgenommen Streamer/Spielname; Spielname
+                # im Content wird nicht gegen die Überschneidung gewertet)
                 content_words = set(clean.lower().split())
                 transcript_words = set(text.lower().split())
-                allowed = {w for w in (streamer, game) if w}
-                common = (content_words & transcript_words) - allowed
+                allowed = {w.lower() for w in (streamer, game) if w}
+                # Spielname vom Abzug ausschließen: wenn Headline "ARK" enthält,
+                # ist das keine Ähnlichkeit zum Transkript, das ist nur der Spielname
+                content_no_game = content_words - {game.lower()} if game else content_words
+                transcript_no_game = transcript_words - {game.lower()} if game else transcript_words
+                common = (content_no_game & transcript_no_game) - allowed
                 if len(common) > 2:
                     print(f"  OpenRouter-Content zu nah am Transkript ({common}), Fallback aktiv", flush=True)
                     raise RuntimeError("content too similar to transcript")
@@ -329,7 +334,9 @@ def summarize(text, streamer, game):
         except Exception as e:
             print(f"  OpenRouter-Summary fehlgeschlagen ({e}), Fallback aktiv")
     # Extraktiv-Fallback: immer sauberer Default, nie Transkript-Nonsens
-    summary = f"{streamer} spielt {game}"
+    # Neutraler Default, der faktisch nicht falsch ist (vermeidet "spielt {game}" bei
+    # Non-Game-Clips wie "Special Events")
+    summary = f"{streamer} im Fokus"
     return wrap_two_lines(summary)
 
 
