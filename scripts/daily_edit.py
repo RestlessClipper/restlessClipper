@@ -431,6 +431,35 @@ def _classify_clip_visual(video):
         return "unknown"
 
 
+def _run_facecam_box(video):
+    """Ruft scripts/detect_facecam_box.py auf; gibt dict {face,face_h,corner} oder None.
+
+    Nur plausible Fenster (16:9/4:3, nicht das ganze Bild, Mindestgroesse) werden
+    akzeptiert. None -> der Aufrufer faellt auf Config + deterministischen Check zurueck.
+    """
+    try:
+        res = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "detect_facecam_box.py"), str(video)],
+            capture_output=True, text=True, timeout=180,
+        )
+        for line in reversed(res.stdout.strip().splitlines()):
+            line = line.strip()
+            if line.startswith("{"):
+                d = json.loads(line)
+                fb = d.get("face")
+                if fb and len(fb) == 4:
+                    x, y, w2, h2 = [int(v) for v in fb]
+                    ratio = w2 / max(1, h2)
+                    if (0.75 <= ratio <= 2.4 and w2 >= 200 and h2 >= 150
+                            and w2 * h2 < 1920 * 1080 * 0.45):
+                        return d
+                return None
+        return None
+    except Exception as e:
+        print(f"  Box-Detektion fehlgeschlagen ({e})", flush=True)
+        return None
+
+
 def process_clip(clip, face_config):
     cid = clip["id"]
     streamer = clip.get("streamer_id", "")
@@ -473,36 +502,43 @@ def process_clip(clip, face_config):
     # kann (z.B. Vlog unter ARK). Faellt die kostenlose KI aus ('unknown'),
     # greift der deterministische Check weiter unten als Fallback -> nie blockiert.
     # Mit SKIP_VISION=1 laesst sich der Vision-Check abschalten.
+    _kind = "unknown"
     if os.environ.get("SKIP_VISION") != "1":
         _kind = _classify_clip_visual(src)
         print(f"  Vision-Klassifikation: {_kind}", flush=True)
         if _kind in ("facecam", "gameplay"):
             raise SkipClip(f"visuell als '{_kind}' erkannt -> kein Split-Clip (Fullscreen)")
 
-    cfg = face_config.get(streamer)
+    cfg = face_config.get(streamer) or {}
     layout = "split"
+    cap_y = str(cfg.get("cap_y", "")) or None
+    head_y = str(cfg.get("headline_y", "")) or None
+    if cfg.get("position") == "bottom":
+        layout = "split_bottom"
 
-    # ---------- Unterscheidung Clip-Art ----------
-    # Ein Clip wird nur als Split-Clip behandelt, wenn die Quelle
-    # tatsaechlich eine Facecam-Region enthält. Ein reiner Fullscreen-Clip
-    # (nur Gameplay oder nur Gesicht, kein Split) wird übersprungen und
-    # später über einen separaten Edit-Weg behandelt (Referenzen folgen).
-    if cfg:
+    # ---------- Facecam-Box pro Clip bestimmen ----------
+    # Facecam-Position und -Groesse variieren von Clip zu Clip. Wenn der
+    # Vision-Check 'split' bestaetigt, wird die Box dynamisch aus dem Frame
+    # bestimmt (statt statischer Config). Ist die KI nicht erreichbar
+    # ('unknown'), greift Config + deterministischer Check als Fallback.
+    face_box = face_h = None
+    if _kind == "split":
+        det = _run_facecam_box(src)
+        if det:
+            face_box, face_h = det["face"], int(det["face_h"])
+            if det["face"][1] + det["face"][3] > 1080 * 0.55:
+                layout = "split_bottom"
+            print(f"  Dynamische Facecam-Box: {face_box} face_h={face_h} "
+                  f"layout={layout} (corner={det.get('corner')}, conf={det.get('conf')})")
+    if face_box is None and cfg:
         face_box, face_h = cfg["face"], int(cfg["face_h"])
-        cap_y = str(cfg.get("cap_y", "")) or None
-        head_y = str(cfg.get("headline_y", "")) or None
         if cfg.get("position") == "bottom":
             layout = "split_bottom"
-        # Gesicht prüfen: muss in der Config-Region erkannt werden.
-        # Wird kein Gesicht in der erwarteten Region gefunden, ist der Clip
-        # ein Fullscreen-Clip (auch wenn woanders im Video ein Gesicht ist)
-        # und wird übersprungen.
         if not validate_facecam_in_video(src, expected_face_box=face_box, face_h=face_h, layout=layout):
             raise SkipClip("kein Gesicht in der Facecam-Region erkannt -> Fullscreen-Clip, kein Split-Layout")
         print(f"  Face-Config: {face_box} face_h={face_h} layout={layout} (Facecam im Clip bestätigt)")
-    else:
-        # Kein Config-Eintrag für diesen Streamer -> Skip (kein OpenCV-Fallback)
-        raise SkipClip("kein Facecam-Config für Streamer -> kein Split-Layout möglich")
+    if face_box is None:
+        raise SkipClip("keine verwertbare Facecam-Box -> kein Split-Layout")
 
     face_h = (face_h // 2) * 2  # gerade Werte noetig fuer yuv420p (sonst bricht ffmpeg ab)
     face_crop, screen_crop = compute_crops(face_box, face_h)
