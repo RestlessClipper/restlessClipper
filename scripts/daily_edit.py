@@ -409,6 +409,28 @@ class SkipClip(Exception):
     pass
 
 
+def _classify_clip_visual(video):
+    """Ruft scripts/classify_clip.py auf (kostenloser Vision-Check).
+
+    Rueckgabe: 'split' | 'facecam' | 'gameplay' | 'unknown'.
+    Bei Ausfall der freien Modelle kommt 'unknown' -> der Aufrufer nutzt den
+    deterministischen Fallback (validate_facecam_in_video).
+    """
+    try:
+        res = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "classify_clip.py"), str(video)],
+            capture_output=True, text=True, timeout=180,
+        )
+        for line in reversed(res.stdout.strip().splitlines()):
+            line = line.strip()
+            if line.startswith("{"):
+                return json.loads(line).get("kind", "unknown")
+        return "unknown"
+    except Exception as e:
+        print(f"  Vision-Check fehlgeschlagen ({e}), Fallback aktiv", flush=True)
+        return "unknown"
+
+
 def process_clip(clip, face_config):
     cid = clip["id"]
     streamer = clip.get("streamer_id", "")
@@ -444,6 +466,19 @@ def process_clip(clip, face_config):
         _stop_heartbeat()
     if not src.exists():
         src = next(workdir.glob("src.*"))
+
+    # ---------- Visuelle Clip-Art-Pruefung (kostenloser Vision-Check) ----------
+    # Mehrdeutige Kategorien (z.B. "Special Events") werden von pickLayout oft
+    # falsch als 'split' eingeordnet. Fuer sie wird ein Frame visuell geprueft.
+    # Faellt die kostenlose KI aus ('unknown'), greift der deterministische
+    # Check weiter unten als Fallback -> Pipeline blockiert nie.
+    _ambiguous = {"special events", "events", "talk shows", "podcast",
+                  "just chatting", "irl", "music", "sports"}
+    if (str(game).lower().strip() in _ambiguous) or os.environ.get("FORCE_VISION") == "1":
+        _kind = _classify_clip_visual(src)
+        print(f"  Vision-Klassifikation: {_kind}", flush=True)
+        if _kind in ("facecam", "gameplay"):
+            raise SkipClip(f"visuell als '{_kind}' erkannt -> kein Split-Clip (Fullscreen)")
 
     cfg = face_config.get(streamer)
     layout = "split"
