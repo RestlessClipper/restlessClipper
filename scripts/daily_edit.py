@@ -468,13 +468,12 @@ def process_clip(clip, face_config):
         src = next(workdir.glob("src.*"))
 
     # ---------- Visuelle Clip-Art-Pruefung (kostenloser Vision-Check) ----------
-    # Mehrdeutige Kategorien (z.B. "Special Events") werden von pickLayout oft
-    # falsch als 'split' eingeordnet. Fuer sie wird ein Frame visuell geprueft.
-    # Faellt die kostenlose KI aus ('unknown'), greift der deterministische
-    # Check weiter unten als Fallback -> Pipeline blockiert nie.
-    _ambiguous = {"special events", "events", "talk shows", "podcast",
-                  "just chatting", "irl", "music", "sports"}
-    if (str(game).lower().strip() in _ambiguous) or os.environ.get("FORCE_VISION") == "1":
+    # Fuer ALLE Clips wird ein Frame visuell geprueft, weil die Kategorie-
+    # Heuristik (pickLayout) auch bei "echten" Gaming-Kategorien danebenliegen
+    # kann (z.B. Vlog unter ARK). Faellt die kostenlose KI aus ('unknown'),
+    # greift der deterministische Check weiter unten als Fallback -> nie blockiert.
+    # Mit SKIP_VISION=1 laesst sich der Vision-Check abschalten.
+    if os.environ.get("SKIP_VISION") != "1":
         _kind = _classify_clip_visual(src)
         print(f"  Vision-Klassifikation: {_kind}", flush=True)
         if _kind in ("facecam", "gameplay"):
