@@ -36,8 +36,8 @@ MODELS = [
 ]
 
 # Alternative kostenlose Anbieter (nur aktiv, wenn der jeweilige Env-Key gesetzt ist)
-GEMINI_MODELS = ["gemini-2.0-flash", "gemini-2.5-flash"]
-GROQ_MODELS = ["meta-llama/llama-4-scout-17b-16e-instruct"]
+GEMINI_MODELS = ["gemini-3.8-flash"]
+GROQ_MODELS = []
 
 PROMPT = (
     "Das ist ein Screenshot aus einem Stream-Video. Antworte mit GENAU EINEM Wort:\n"
