@@ -11,9 +11,11 @@ Kategorie "Special Events"). Dieses Skript schaut auf einen Frame und ordnet ein
   gameplay = nur Spiel, KEIN separates Webcam-Fenster
   unknown  = keine Entscheidung (alle freien Modelle nicht erreichbar)
 
-Es werden ausschliesslich kostenlose OpenRouter-Modelle benutzt. Bei Rate-Limit
-oder Ausfall wird das naechste Modell versucht; scheitern alle, kommt 'unknown'
-zurueck (die Pipeline faellt dann auf den deterministischen Check zurueck).
+Es werden ausschliesslich kostenlose Modelle benutzt (OpenRouter, Google AI Studio
+Gemini oder Groq, je nachdem welcher Env-Key gesetzt ist: OPENROUTER_API_KEY /
+ANTHROPIC_AUTH_TOKEN, GEMINI_API_KEY, GROQ_API_KEY). Bei Rate-Limit oder Ausfall
+wird das naechste Modell versucht; scheitern alle, kommt 'unknown' zurueck (die
+Pipeline faellt dann auf den deterministischen Check zurueck).
 
 Usage: python classify_clip.py <video.mp4>
 Output (JSON auf stdout): {"kind": "...", "model": "...", "raw": "..."}
@@ -33,6 +35,10 @@ MODELS = [
     "nvidia/nemotron-3.5-super-vl:free",
 ]
 
+# Alternative kostenlose Anbieter (nur aktiv, wenn der jeweilige Env-Key gesetzt ist)
+GEMINI_MODELS = ["gemini-2.0-flash", "gemini-2.5-flash"]
+GROQ_MODELS = ["meta-llama/llama-4-scout-17b-16e-instruct"]
+
 PROMPT = (
     "Das ist ein Screenshot aus einem Stream-Video. Antworte mit GENAU EINEM Wort:\n"
     "- split    = Videospiel-Bildschirm sichtbar UND zusaetzlich ein kleines Webcam-Fenster (Facecam) eingeblendet\n"
@@ -43,9 +49,11 @@ PROMPT = (
 
 
 def _api_key():
-    # Key ausschliesslich aus der Umgebungsvariable (GitHub Secret / Env).
-    # Keine Secrets im Code oder in Dateien lesen.
-    return os.environ.get("OPENROUTER_API_KEY", "")
+    # Key ausschliesslich aus Umgebungsvariablen (keine Secrets im Code/Dateien).
+    # CI: OPENROUTER_API_KEY (GitHub Secret). Lokal ist ueber die Claude-Code-
+    # Settings oft ANTHROPIC_AUTH_TOKEN gesetzt (gleicher OpenRouter-Key).
+    return (os.environ.get("OPENROUTER_API_KEY")
+            or os.environ.get("ANTHROPIC_AUTH_TOKEN") or "")
 
 
 def extract_frames(video, tmpdir):
@@ -109,6 +117,54 @@ def _call(model, b64, key, timeout=25):
     return content, ""
 
 
+def _call_gemini(b64, key, model, timeout=25):
+    """Google AI Studio (Gemini), freies Tier via API-Key im Query-Param."""
+    payload = {"contents": [{"parts": [
+        {"text": PROMPT},
+        {"inline_data": {"mime_type": "image/jpeg", "data": b64}},
+    ]}]}
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    res = subprocess.run(
+        ["curl", "-s", "--max-time", str(timeout), "-X", "POST", url,
+         "-H", "Content-Type: application/json", "--data-binary", "@-"],
+        input=json.dumps(payload), capture_output=True, text=True, timeout=timeout + 10,
+    )
+    try:
+        d = json.loads(res.stdout)
+    except Exception:
+        return None, f"parse-fail: {res.stdout[:120]}"
+    if isinstance(d, dict) and d.get("error"):
+        return None, str(d["error"])[:160]
+    try:
+        parts = d["candidates"][0]["content"]["parts"]
+        return "".join(p.get("text", "") for p in parts).strip(), ""
+    except Exception:
+        return None, "gemini: keine Antwort"
+
+
+def _call_groq(b64, key, model, timeout=25):
+    """Groq, freies Tier (OpenAI-kompatibel)."""
+    payload = {"model": model, "messages": [{"role": "user", "content": [
+        {"type": "text", "text": PROMPT},
+        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+    ]}], "max_tokens": 12, "temperature": 0}
+    res = subprocess.run(
+        ["curl", "-s", "--max-time", str(timeout), "-X", "POST",
+         "https://api.groq.com/openai/v1/chat/completions",
+         "-H", f"Authorization: Bearer {key}",
+         "-H", "Content-Type: application/json", "--data-binary", "@-"],
+        input=json.dumps(payload), capture_output=True, text=True, timeout=timeout + 10,
+    )
+    try:
+        d = json.loads(res.stdout)
+    except Exception:
+        return None, f"parse-fail: {res.stdout[:120]}"
+    if isinstance(d, dict) and d.get("error"):
+        return None, str(d["error"])[:160]
+    msg = (d.get("choices") or [{}])[0].get("message", {}) if isinstance(d, dict) else {}
+    return (msg.get("content") or "").strip(), ""
+
+
 def parse_kind(text):
     t = (text or "").lower()
     # Erstes passendes Schluesselwort gewinnt
@@ -123,8 +179,10 @@ def main():
         print(json.dumps({"kind": "unknown", "model": None, "raw": "no video arg"}))
         return 0
     video = sys.argv[1]
-    key = _api_key()
-    if not key:
+    or_key = _api_key()
+    gem_key = os.environ.get("GEMINI_API_KEY", "")
+    groq_key = os.environ.get("GROQ_API_KEY", "")
+    if not (or_key or gem_key or groq_key):
         print(json.dumps({"kind": "unknown", "model": None, "raw": "no api key"}))
         return 0
 
@@ -138,20 +196,34 @@ def main():
         print(json.dumps({"kind": "unknown", "model": None, "raw": "no frames"}))
         return 0
 
+    # Provider-Liste: aktivierbar nach Setzen der jeweiligen Env-Variable
+    providers = []
+    if gem_key:
+        for m in GEMINI_MODELS:
+            providers.append(("gemini", m,
+                lambda b64, _k=gem_key, _m=m: _call_gemini(b64, _k, _m)))
+    if groq_key:
+        for m in GROQ_MODELS:
+            providers.append(("groq", m,
+                lambda b64, _k=groq_key, _m=m: _call_groq(b64, _k, _m)))
+    if or_key:
+        for m in MODELS:
+            providers.append(("openrouter", m,
+                lambda b64, _k=or_key, _m=m: _call(_m, b64, _k)))
+
     last_err = ""
-    for model in MODELS:
+    for provider, model, fn in providers:
         for b64 in frames:
-            content, err = _call(model, b64, key)
+            content, err = fn(b64)
             if content:
                 kind = parse_kind(content)
                 if kind != "unknown":
-                    print(json.dumps({"kind": kind, "model": model,
-                                      "raw": content[:80]}, ensure_ascii=False))
+                    print(json.dumps({"kind": kind, "model": f"{provider}:{model}", "raw": content[:80]}, ensure_ascii=False))
                     return 0
                 last_err = f"unparsed: {content[:80]}"
             else:
                 last_err = err
-        time.sleep(2)
+        time.sleep(1)
 
     print(json.dumps({"kind": "unknown", "model": None, "raw": last_err[:160]},
                      ensure_ascii=False))
