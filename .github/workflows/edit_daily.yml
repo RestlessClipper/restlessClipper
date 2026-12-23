@@ -29,6 +29,8 @@ jobs:
         env:
           API_BASE: ${{ secrets.WORKER_API_BASE }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLIP_ID: ${{ inputs.clip_id }}
           LIMIT_PER_RUN: '1'
           MIN_DURATION: '20'
