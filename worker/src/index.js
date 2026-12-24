@@ -801,8 +801,6 @@ export default {
         return json({
           base: env.ZERNIO_API_BASE || 'https://zernio.com/api/v1',
           hasKey: Boolean(env.ZERNIO_API_KEY),
-          keyPrefix: env.ZERNIO_API_KEY ? env.ZERNIO_API_KEY.slice(0, 3) : null,
-          keyLength: env.ZERNIO_API_KEY ? env.ZERNIO_API_KEY.length : 0,
           hasTiktokAccountId: Boolean(env.ZERNIO_TIKTOK_ACCOUNT_ID),
         });
       }
@@ -810,7 +808,16 @@ export default {
       if (path === '/api/zernio/accounts' && method === 'GET') {
         try {
           const accounts = await zernioListAccounts(env);
-          return json({ accounts });
+          // Auf nicht-sensible Felder projizieren (keine Tokens/Secrets leaken)
+          const minimal = (accounts.accounts || []).map(a => ({
+            _id: a._id,
+            platform: a.platform,
+            username: a.username,
+            displayName: a.displayName,
+            status: a.status,
+            platformUserId: a.platformUserId,
+          }));
+          return json({ accounts: minimal });
         } catch (e) {
           return json({ error: e.message }, 500);
         }

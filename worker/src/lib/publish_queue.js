@@ -94,7 +94,7 @@ export async function processPublishingQueue(env, options = {}) {
       if (!postId) throw new Error('Zernio-Antwort ohne Post-ID: ' + JSON.stringify(post).slice(0, 300));
       await updatePublishingJob(env, job.id, {
         status: 'posted',
-        zernio_post_id: postId,
+        zernioPostId: postId,
       });
       await storeZernioPost(env, {
         jobId: job.id,
