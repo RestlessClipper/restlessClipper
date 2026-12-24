@@ -88,7 +88,9 @@ export async function processPublishingQueue(env, options = {}) {
         dryRun: false,
       });
 
-      const postId = post.post_id || post.id || null;
+      // Zernio v1 antwortet { post: { _id: ... } }, v2 { id: ... } -> beides akzeptieren
+      const postObj = (post && typeof post.post === 'object' && post.post) ? post.post : post;
+      const postId = post.post_id || post.id || postObj._id || postObj.id || null;
       if (!postId) throw new Error('Zernio-Antwort ohne Post-ID');
       await updatePublishingJob(env, job.id, {
         status: 'posted',
@@ -98,8 +100,8 @@ export async function processPublishingQueue(env, options = {}) {
         jobId: job.id,
         zernioPostId: postId,
         mediaUrl: job.storage_key,
-        status: post.status || 'queued',
-        privacyLevel: post.privacy_level || null,
+        status: postObj.status || 'queued',
+        privacyLevel: postObj.privacy_level || null,
         rawResponse: post,
       });
       succeeded++;
