@@ -121,6 +121,24 @@ export async function zernioCreatePost(env, job) {
 }
 
 /**
+ * Liste aller mit dem API-Key verbundenen Zernio-Accounts.
+ * Gibt die Feldgruppe [{ _id, platform, platformUserId, username, status, ... }] zurück.
+ */
+export async function zernioListAccounts(env) {
+  if (!env.ZERNIO_API_KEY) throw new Error('ZERNIO_API_KEY fehlt');
+  const res = await fetch(`${env.ZERNIO_API_BASE || 'https://zernio.com/api/v1'}/accounts`, {
+    headers: {
+      'Authorization': `Bearer ${env.ZERNIO_API_KEY}`,
+    },
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Zernio Accounts Fehler ${res.status}: ${text.slice(0, 500)}`);
+  }
+  return res.json();
+}
+
+/**
  * Post-Status abrufen.
  */
 export async function zernioGetPost(env, postId) {

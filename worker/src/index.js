@@ -14,7 +14,7 @@ import { planClipWindow, relativeSeconds, isSourceKindAllowed } from './lib/clip
 import { buildSubtitleCards, generateAssSubtitles } from './lib/subtitles.js';
 import { computeCropTrack, reframeFilter } from './lib/reframe.js';
 import { runQC, qcDecision } from './lib/qc.js';
-import { zernioGetPost, handleZernioWebhook, requireTiktokConsent, zernioPresign } from './lib/zernio.js';
+import { zernioGetPost, handleZernioWebhook, requireTiktokConsent, zernioPresign, zernioListAccounts } from './lib/zernio.js';
 import { getUserToken, buildOAuthUrl, exchangeCode, getUserAuthStatus } from './lib/twitch_auth.js';
 import { processPublishingQueue, retryJob } from './lib/publish_queue.js';
 import { buildCaption, buildCaptionRules } from './lib/captions.js';
@@ -805,6 +805,15 @@ export default {
           keyLength: env.ZERNIO_API_KEY ? env.ZERNIO_API_KEY.length : 0,
           hasTiktokAccountId: Boolean(env.ZERNIO_TIKTOK_ACCOUNT_ID),
         });
+      }
+      // Debug: listet Accounts auf, die mit dem API-Key verbunden sind
+      if (path === '/api/zernio/accounts' && method === 'GET') {
+        try {
+          const accounts = await zernioListAccounts(env);
+          return json({ accounts });
+        } catch (e) {
+          return json({ error: e.message }, 500);
+        }
       }
 
       // ── Hype-Detection (Phase 3) ──

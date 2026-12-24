@@ -91,7 +91,7 @@ export async function processPublishingQueue(env, options = {}) {
       // Zernio v1 antwortet { post: { _id: ... } }, v2 { id: ... } -> beides akzeptieren
       const postObj = (post && typeof post.post === 'object' && post.post) ? post.post : post;
       const postId = post.post_id || post.id || postObj._id || postObj.id || null;
-      if (!postId) throw new Error('Zernio-Antwort ohne Post-ID');
+      if (!postId) throw new Error('Zernio-Antwort ohne Post-ID: ' + JSON.stringify(post).slice(0, 300));
       await updatePublishingJob(env, job.id, {
         status: 'posted',
         zernio_post_id: postId,
