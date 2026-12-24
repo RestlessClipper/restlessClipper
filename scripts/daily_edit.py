@@ -478,7 +478,7 @@ def _publish_tiktok(cid, streamer, game, headline=None):
             "streamer_slug": streamer,
             "game_name": game,
         })
-        caption = (cap or {}).get("caption") or headline or f"{streamer} im Fokus"
+        caption = headline or (cap or {}).get("caption") or f"{streamer} im Fokus"
         hashtags = (cap or {}).get("hashtags") or []
     except Exception as e:
         print(f"  Caption-Generate fehlgeschlagen ({e}) -> Fallback auf Regeln/Headline", flush=True)

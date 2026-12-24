@@ -8,7 +8,8 @@ test('Captions: regelbasiert erzeugt Caption mit Hashtags', () => {
   assert.equal(r.source, 'rules');
   assert.ok(r.hashtags.includes('#gta'));
   assert.ok(r.hashtags.includes('#trymacs'));
-  assert.ok(r.caption.includes('Stream: Trymacs'));
+  // Caption beschreibt nur den Clip-Hook (kein Streamer/Spiel-Praefix)
+  assert.ok(r.caption.includes('Das war zu gut'));
 });
 
 test('Captions: unbekannter Ereignistyp nutzt Fallback-Hook', () => {

@@ -73,17 +73,11 @@ export function buildCaptionRules({ eventType, streamerSlug, gameName, extraTags
     ...extraTags,
   ]).slice(0, 8); // TikTok: nicht mehr als nötig
 
-  // Ziel-Query (Streamer + Spiel) direkt in die ersten ~150 Zeichen: TikTok
-  // indiziert Caption, On-Screen-Text und Audio – die Caption muss den
-  // Suchbegriff (Streamer/Spiel) vorn tragen, nicht erst am Ende.
+  // Caption als schöner Hook-Text, der beschreibt, was im Clip passiert.
+  // Kein Auto-Anfügen von Streamer/Spiel (die sollen nicht in die Caption).
+  // Der OpenRouter-LLM-Pfad (/api/caption/generate) erzeugt bei vorhandenem
+  // API-Key kontextreichere, beschreibende Captions (z.B. "rohat wird ausgelacht").
   let caption = hook;
-  if (streamerSlug) {
-    const display = streamerSlug.charAt(0).toUpperCase() + streamerSlug.slice(1);
-    caption += ` – Stream: ${display}`;
-  }
-  if (gameName) {
-    caption += ` | ${gameName.trim()}`;
-  }
   caption += '\n' + tags.join(' ');
 
   // Sicherheit: Länge begrenzen
@@ -140,9 +134,10 @@ export async function buildCaption(env, params) {
   if (!env.OPENROUTER_API_KEY || !isFreeModel(model)) return fallback;
 
   try {
-    const prompt = `Schreibe eine kurze deutsche TikTok-Caption für einen Gaming-Clip.
-Ereignistyp: ${params.eventType || 'gaming'}. Streamer: ${params.streamerSlug || 'unbekannt'}. Spiel: ${params.gameName || '–'}.
-Regeln: max 120 Zeichen, den Streamer und das Spiel nennen, keine Zahlen/Studien erfinden, kein Clickbait, 1 Emoji erlaubt.
+    const prompt = `Schreibe eine kurze deutsche TikTok-Caption (max. 120 Zeichen), die beschreibt, was im Clip passiert.
+Beispiele: "rohat wird ausgelacht von den anderen", "monte regt sich über Züge auf", "lustiger Fehler im Spielablauf".
+Ereignistyp: ${params.eventType || 'gaming'}.
+Regeln: max 120 Zeichen, erfundene Zahlen/Studien verboten, kein Clickbait, 1 Emoji erlaubt.
 Antworte NUR mit der Caption (eine Zeile).`;
 
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
