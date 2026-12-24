@@ -457,6 +457,58 @@ def _run_facecam_box(video):
         return None
 
 
+def _publish_tiktok(cid, streamer, game, headline=None):
+    """Nach dem Edit: Publish-Job anlegen und Queue verarbeiten (Zernio -> TikTok).
+
+    Ohne diesen Schritt bleibt der Clip nur 'ready' (in Zernio gespeichert) und
+    wird nie auf TikTok veroeffentlicht.
+    Env: TIKTOK_PUBLISH=0 deaktiviert das automatische Posten.
+    """
+    if os.environ.get("TIKTOK_PUBLISH", "1") == "0":
+        print("  TikTok-Publish deaktiviert (TIKTOK_PUBLISH=0)")
+        return
+
+    # Caption + Hashtags ueber den Caption-Builder des Workers (Fallback: Headline)
+    try:
+        cap = api_post("/api/caption/build", {
+            "event_type": "highlight",
+            "streamer_slug": streamer,
+            "game_name": game,
+        })
+        caption = (cap or {}).get("caption") or headline or f"{streamer} im Fokus"
+        hashtags = (cap or {}).get("hashtags") or []
+    except Exception as e:
+        print(f"  Caption-Builder fehlgeschlagen ({e}) -> Headline als Caption", flush=True)
+        caption = headline or f"{streamer} im Fokus"
+        hashtags = []
+
+    # TikTok-Zustimmung des Kontoinhabers (vom Nutzer bestaetigt): beide Flags true.
+    tiktok_settings = {
+        "content_preview_confirmed": True,
+        "express_consent_given": True,
+    }
+    try:
+        pub = api_post("/api/publish", {
+            "clip_id": cid,
+            "mode": "B",
+            "post_mode": "live",
+            "idempotency_key": f"clip-{cid}-edited",
+            "caption": caption,
+            "hashtags": hashtags,
+            "tiktok_settings": tiktok_settings,
+        })
+        print(f"  Publish-Job: {pub}", flush=True)
+    except Exception as e:
+        # z.B. Job existiert schon (Idempotenz) -> Queue trotzdem anstossen
+        print(f"  Publish-Job nicht angelegt ({e})", flush=True)
+
+    try:
+        res = api_post("/api/publish/process", {"limit": 5})
+        print(f"  Publish-Queue: {res}", flush=True)
+    except Exception as e:
+        print(f"  Publish-Queue fehlgeschlagen: {e}", flush=True)
+
+
 def process_clip(clip, face_config):
     cid = clip["id"]
     streamer = clip.get("streamer_id", "")
@@ -478,6 +530,7 @@ def process_clip(clip, face_config):
             raise RuntimeError(f"Upload PUT fehlgeschlagen (code={put.stdout.strip()}, err={put.stderr[-200:]})")
         api_patch(f"/api/clips/{cid}", {"storage_key": pres["publicUrl"], "status": "ready"})
         print(f"  FERTIG (Resume) Clip {cid}: {pres['publicUrl']}")
+        _publish_tiktok(cid, streamer, game)
         return True
 
     src = workdir / "src.mp4"
@@ -601,6 +654,7 @@ def process_clip(clip, face_config):
         raise RuntimeError(f"Upload PUT fehlgeschlagen (code={code}, err={put.stderr[-200:]})")
     api_patch(f"/api/clips/{cid}", {"storage_key": pres["publicUrl"], "status": "ready"})
     print(f"  FERTIG Clip {cid}: {pres['publicUrl']}")
+    _publish_tiktok(cid, streamer, game, headline)
     return True
 
 
