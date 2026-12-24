@@ -21,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 import threading
 import time
 import urllib.request
@@ -318,9 +319,13 @@ def transcribe(video, workdir, streamer, game):
                 raise RuntimeError(f"Whisper-Transkription Timeout nach 900s fuer {video}")
         data = {"segments": []}
         for seg in segments:
+            words = [{"word": w.word, "start": w.start, "end": w.end,
+                      "probability": float(getattr(w, "probability", 1.0) or 0.0)}
+                     for w in (seg.words or [])]
             data["segments"].append({
                 "start": seg.start, "end": seg.end, "text": seg.text,
-                "words": [{"word": w.word, "start": w.start, "end": w.end} for w in (seg.words or [])],
+                "no_speech_prob": float(getattr(seg, "no_speech_prob", 0.0) or 0.0),
+                "words": words,
             })
     except ImportError:
         tdir = workdir / "transcripts"
@@ -328,14 +333,39 @@ def transcribe(video, workdir, streamer, game):
         subprocess.run(
             [sys.executable, "-m", "whisper", str(video), "--model", "turbo", "--language", "de",
              "--word_timestamps", "True", "--initial_prompt", prompt,
-             "--condition_on_previous_text", "false",
              "--output_dir", str(tdir), "--output_format", "json", "--verbose", "False"],
             check=True, env=env, capture_output=True, timeout=1200,
         )
         data = json.loads((tdir / (video.stem + ".json")).read_text(encoding="utf-8"))
+    data = _filter_speech_segments(data)
     out = workdir / "transcript.json"
     out.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     return out
+
+
+def _filter_speech_segments(data):
+    """Entfernt Musik/Nebengeraeusch-Halluzinationen aus dem Whisper-Output.
+
+    - Segmente mit no_speech_prob > 0.5 enthalten kaum echte Sprache -> weg
+    - Woerter mit probability < 0.4 sind unsicher (oft Musik-Halluzination) -> weg
+    - Segmente ohne uebriggebliebene Woerter -> komplett weg
+    """
+    out = []
+    for seg in data.get("segments", []):
+        if float(seg.get("no_speech_prob") or 0.0) > 0.5:
+            continue
+        words = []
+        for w in seg.get("words", []):
+            # Aeltere Transkripte ohne probability-Feld: behalten (Default 1.0)
+            if float(w.get("probability", 1.0) or 0.0) < 0.4:
+                continue
+            words.append({"word": w["word"], "start": w["start"], "end": w["end"]})
+        if not words:
+            continue
+        out.append({"start": seg["start"], "end": seg["end"],
+                    "text": seg.get("text", ""), "words": words})
+    data["segments"] = out
+    return data
 
 
 def wrap_two_lines(text, max_chars=28):
@@ -358,7 +388,7 @@ def summarize(text, streamer, game):
                 {
                     "model": os.environ.get("OPENROUTER_MODEL", "openrouter/free"),
                     "messages": [
-                        {"role": "system", "content": "Formuliere eine knappe deutsche TikTok-Headline als Zusammenfassung des Clips: maximal 7 Woerter, ein Satz, ohne Anfuehrungszeichen, ohne Emoji, in Satz-Schreibweise."},
+                        {"role": "system", "content": "Formuliere eine knappe deutsche TikTok-Headline (max. 7 Woerter, ein Satz, keine Anfuehrungszeichen, kein Emoji, Satz-Schreibweise), die beschreibt, was im Clip passiert. Beispiele: 'rohat wird ausgelacht von den anderen', 'monte regt sich über Züge auf', 'lustiger Fehler im Spielablauf'. Nicht einfach den Streamer und das Spiel nennen."},
                         {"role": "user", "content": f"Streamer: {streamer}, Spiel: {game}\nTranskript: {text[:1500]}"},
                     ],
                     "max_tokens": 1000, "temperature": 0.3,
@@ -392,7 +422,7 @@ def summarize(text, streamer, game):
                 content_no_game = content_words - {game.lower()} if game else content_words
                 transcript_no_game = transcript_words - {game.lower()} if game else transcript_words
                 common = (content_no_game & transcript_no_game) - allowed
-                if len(common) > 2:
+                if len(common) > 3:
                     print(f"  OpenRouter-Content zu nah am Transkript ({common}), Fallback aktiv", flush=True)
                     raise RuntimeError("content too similar to transcript")
                 return wrap_two_lines(clean)
@@ -478,11 +508,18 @@ def _publish_tiktok(cid, streamer, game, headline=None):
             "streamer_slug": streamer,
             "game_name": game,
         })
-        caption = headline or (cap or {}).get("caption") or f"{streamer} im Fokus"
+        # Generische Fallback-Headline ('X im Fokus') NIE als TikTok-Caption posten -
+        # sie beschreibt nichts ueber den Clip-Inhalt. Stattdessen Worker-Caption,
+        # dann neutraler ehrlicher Text.
+        generic = f"{streamer} im Fokus"
+        use_headline = headline if (headline and headline.strip() != generic) else None
+        caption = use_headline or (cap or {}).get("caption") or f"Moment aus dem Stream von {streamer}"
         hashtags = (cap or {}).get("hashtags") or []
     except Exception as e:
         print(f"  Caption-Generate fehlgeschlagen ({e}) -> Fallback auf Regeln/Headline", flush=True)
-        caption = headline or f"{streamer} im Fokus"
+        generic = f"{streamer} im Fokus"
+        use_headline = headline if (headline and headline.strip() != generic) else None
+        caption = use_headline or f"Moment aus dem Stream von {streamer}"
         hashtags = []
 
     # TikTok-Zustimmung des Kontoinhabers (vom Nutzer bestaetigt): beide Flags true.
