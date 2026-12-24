@@ -335,18 +335,15 @@ def transcribe(video, workdir, streamer, game):
     return out
 
 
-def wrap_two_lines(text, max_chars=24):
+def wrap_two_lines(text, max_chars=28):
+    """Headline einzeilig halten wie in der Referenz (kurz, ~max. 7 Woerter)."""
     words = text.split()
-    lines, cur = [], ""
+    line = ""
     for w in words:
-        if cur and len(cur) + 1 + len(w) > max_chars:
-            lines.append(cur)
-            cur = w
-        else:
-            cur = f"{cur} {w}".strip()
-    if cur:
-        lines.append(cur)
-    return "\\n".join(lines[:2])
+        if line and len(line) + 1 + len(w) > max_chars:
+            break
+        line = f"{line} {w}".strip()
+    return line or text.strip()
 
 
 def summarize(text, streamer, game):
@@ -526,8 +523,10 @@ def process_clip(clip, face_config):
         det = _run_facecam_box(src)
         if det:
             face_box, face_h = det["face"], int(det["face_h"])
-            if det["face"][1] + det["face"][3] > 1080 * 0.55:
-                layout = "split_bottom"
+            # Layout strikt aus der erkannten Box (nicht aus der Streamer-Config):
+            # Facecam oben -> split, Facecam unten -> split_bottom.
+            layout = "split_bottom" if det["face"][1] + det["face"][3] > 1080 * 0.55 else "split"
+            cap_y = head_y = None  # Caption/Headline-Position aus face_h ableiten
             print(f"  Dynamische Facecam-Box: {face_box} face_h={face_h} "
                   f"layout={layout} (corner={det.get('corner')}, conf={det.get('conf')})")
     if face_box is None and cfg:
@@ -545,14 +544,14 @@ def process_clip(clip, face_config):
     if layout == "split_bottom":
         seam = 1920 - face_h
         if not cap_y:
-            cap_y = str(seam - 400)   # Captions tiefer, nah am Facecam-Strip
+            cap_y = str(seam)          # Caption direkt an der Naht (wie Referenz)
         if not head_y:
-            head_y = str(seam - 800)  # Headline höher, über den Captions
+            head_y = str(seam - 160)   # Headline oberhalb der Caption
     else:
         if not cap_y:
-            cap_y = str(face_h - 89)
+            cap_y = str(face_h)        # Caption direkt unter der Facecam-Naht
         if not head_y:
-            head_y = str(face_h + 31)
+            head_y = str(face_h + 160) # Headline unter der Caption
 
     _heartbeat("Transkription (Whisper) laeuft")
     try:

@@ -48,7 +48,10 @@ blank_path = CAP_DIR / "blank.png"
 if not blank_path.exists():
     Image.new("RGBA", (1080, 1920), (0, 0, 0, 0)).save(blank_path)
 
-entries = sorted(manifest, key=lambda e: float(e["start"]))
+# Headline-Eintrag ist KEIN Caption-Fragment (eigener Overlay oben drauf),
+# sonst beginnt die ffconcat-Timeline mit 30s headline.png und alle Captions verschieben sich.
+entries = [e for e in sorted(manifest, key=lambda e: float(e["start"]))
+           if not e.get("headline") and e.get("png") != "headline.png"]
 lines = ["ffconcat version 1.0"]
 t = 0.0
 for e in entries:
