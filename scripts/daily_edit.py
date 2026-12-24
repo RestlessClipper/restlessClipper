@@ -59,18 +59,19 @@ def _stop_heartbeat():
 
 
 def _curl_json(url, payload=None, method="GET", extra_headers=None):
-    """JSON-Call via curl (zuverlaessiger als urllib auf Windows/CI)."""
+    """JSON-Call via curl (zuverlaessiger als urllib auf Windows/CI).
+    Alle Eingaben/Ausgaben als UTF-8 Bytes – verhindert mojibake bei Emojis/Umlauten."""
     cmd = ["curl", "-s", "--max-time", "300", "-X", method, url]
     for h in (extra_headers or []):
         cmd += ["-H", h]
     inp = None
     if payload is not None:
-        cmd += ["-H", "Content-Type: application/json", "--data-binary", "@-"]
-        inp = json.dumps(payload)
-    res = subprocess.run(cmd, input=inp, capture_output=True, text=True, timeout=400)
+        cmd += ["-H", "Content-Type: application/json; charset=utf-8", "--data-binary", "@-"]
+        inp = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    res = subprocess.run(cmd, input=inp, capture_output=True, timeout=400)
     if res.returncode != 0 or not res.stdout.strip():
-        raise RuntimeError(f"curl {method} {url} fehlgeschlagen: {res.stderr[-300:]}")
-    return json.loads(res.stdout)
+        raise RuntimeError(f"curl {method} {url} fehlgeschlagen: {(res.stderr or b'').decode('utf-8', 'replace')[-300:]}")
+    return json.loads(res.stdout.decode("utf-8"))
 
 
 def api_get(path):
@@ -309,7 +310,8 @@ def transcribe(video, workdir, streamer, game):
         import concurrent.futures
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
             fut = ex.submit(model.transcribe,
-                             str(video), language="de", word_timestamps=True, vad_filter=True, initial_prompt=prompt)
+                             str(video), language="de", word_timestamps=True, vad_filter=True,
+                             condition_on_previous_text=False, initial_prompt=prompt)
             try:
                 segments, _info = fut.result(timeout=900)
             except concurrent.futures.TimeoutError:
@@ -326,6 +328,7 @@ def transcribe(video, workdir, streamer, game):
         subprocess.run(
             [sys.executable, "-m", "whisper", str(video), "--model", "turbo", "--language", "de",
              "--word_timestamps", "True", "--initial_prompt", prompt,
+             "--condition_on_previous_text", "false",
              "--output_dir", str(tdir), "--output_format", "json", "--verbose", "False"],
             check=True, env=env, capture_output=True, timeout=1200,
         )
@@ -468,9 +471,9 @@ def _publish_tiktok(cid, streamer, game, headline=None):
         print("  TikTok-Publish deaktiviert (TIKTOK_PUBLISH=0)")
         return
 
-    # Caption + Hashtags ueber den Caption-Builder des Workers (Fallback: Headline)
+    # Caption + Hashtags ueber den Caption-Builder des Workers (LLM + Fallback-Regeln)
     try:
-        cap = api_post("/api/caption/build", {
+        cap = api_post("/api/caption/generate", {
             "event_type": "highlight",
             "streamer_slug": streamer,
             "game_name": game,
@@ -478,7 +481,7 @@ def _publish_tiktok(cid, streamer, game, headline=None):
         caption = (cap or {}).get("caption") or headline or f"{streamer} im Fokus"
         hashtags = (cap or {}).get("hashtags") or []
     except Exception as e:
-        print(f"  Caption-Builder fehlgeschlagen ({e}) -> Headline als Caption", flush=True)
+        print(f"  Caption-Generate fehlgeschlagen ({e}) -> Fallback auf Regeln/Headline", flush=True)
         caption = headline or f"{streamer} im Fokus"
         hashtags = []
 

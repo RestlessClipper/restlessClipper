@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "tiktok-captions": {
+      "commit": "1fd979a0d04d8f99c257526f42d4545343c6285f",
+      "computedHash": "d9314a47ff14a156cdfe085bfc6ec350b0771e57677a31f429240f6624b93989",
+      "skillPath": "skills/platforms/tiktok/SKILL.md",
+      "source": "kostja94/marketing-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
