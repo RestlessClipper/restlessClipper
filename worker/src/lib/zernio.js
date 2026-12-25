@@ -218,31 +218,50 @@ export async function storeZernioPost(env, { jobId, zernioPostId, mediaUrl, stat
  * @returns {{processed:boolean, job_id?:number}}
  */
 export async function handleZernioWebhook(env, webhook) {
-  const { post_id, status, privacy_level, raw_response } = webhook || {};
-  if (!post_id) return { processed: false, reason: 'missing post_id' };
+  const w = webhook || {};
+  // Zernio v1 Envelope: { event: 'post.published', post: { id, status, platforms: [...] } }
+  // Flach (Legacy/Test): { post_id, status, privacy_level, raw_response }
+  const postObj = (w.post && typeof w.post === 'object') ? w.post : null;
+  const postId = w.post_id || (postObj && (postObj.id || postObj._id)) || null;
+  if (!postId) return { processed: false, reason: 'missing post_id' };
 
-  const existing = await get(env, `SELECT id, job_id FROM zernio_posts WHERE zernio_post_id = ?`, [post_id]);
+  const event = w.event || w.type || '';
+  let status = w.status || (postObj && postObj.status) || null;
+  if (!status && event) {
+    if (event === 'post.published' || event === 'post.platform.published') status = 'published';
+    else if (event === 'post.failed' || event === 'post.platform.failed') status = 'failed';
+    else if (event === 'post.partial') status = 'partial';
+    else if (event === 'post.cancelled') status = 'cancelled';
+  }
+  // Optionale Details aus der Envelope (Plattform-Status / URL)
+  const platforms = (postObj && Array.isArray(postObj.platforms)) ? postObj.platforms : null;
+  const platform = platforms && platforms[0] ? platforms[0] : null;
+  if (!status && platform && platform.status) status = platform.status;
+  const privacy_level = w.privacy_level || (platform && platform.privacyLevel) || null;
+  const raw_response = w.raw_response || w;
+
+  const existing = await get(env, `SELECT id, job_id FROM zernio_posts WHERE zernio_post_id = ?`, [postId]);
   if (existing) {
-    // Bereits verarbeitet → idempotent
+    // Bereits verarbeitet → idempotent (Status aktualisieren)
     await storeZernioPost(env, {
       jobId: existing.job_id,
-      zernioPostId: post_id,
+      zernioPostId: postId,
       mediaUrl: null,
-      status,
+      status: status || 'unknown',
       privacyLevel: privacy_level || null,
       rawResponse: raw_response,
     });
-    return { processed: false, job_id: existing.job_id, reason: 'idempotent' };
+    return { processed: false, job_id: existing.job_id, reason: 'idempotent', status };
   }
 
   // Neuen Eintrag anlegen (Job-ID kann später verknüpft werden)
   await storeZernioPost(env, {
     jobId: null,
-    zernioPostId: post_id,
+    zernioPostId: postId,
     mediaUrl: null,
-    status,
+    status: status || 'unknown',
     privacyLevel: privacy_level || null,
     rawResponse: raw_response,
   });
-  return { processed: true, post_id };
+  return { processed: true, post_id: postId, status };
 }
