@@ -568,7 +568,7 @@ def process_clip(clip, face_config):
         )
         if not put.stdout.strip().startswith("2"):
             raise RuntimeError(f"Upload PUT fehlgeschlagen (code={put.stdout.strip()}, err={put.stderr[-200:]})")
-        api_patch(f"/api/clips/{cid}", {"storage_key": pres["publicUrl"], "status": "ready"})
+        api_patch(f"/api/clips/{cid}", {"storage_key": pres["publicUrl"], "status": "published"})
         print(f"  FERTIG (Resume) Clip {cid}: {pres['publicUrl']}")
         _publish_tiktok(cid, streamer, game)
         return True
@@ -715,7 +715,7 @@ def process_clip(clip, face_config):
     code = put.stdout.strip()
     if not code.startswith("2"):
         raise RuntimeError(f"Upload PUT fehlgeschlagen (code={code}, err={put.stderr[-200:]})")
-    api_patch(f"/api/clips/{cid}", {"storage_key": pres["publicUrl"], "status": "ready"})
+    api_patch(f"/api/clips/{cid}", {"storage_key": pres["publicUrl"], "status": "published"})
     print(f"  FERTIG Clip {cid}: {pres['publicUrl']}")
     _publish_tiktok(cid, streamer, game, headline)
     return True

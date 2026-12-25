@@ -2,7 +2,8 @@ name: Edit Split Clips (taeglich)
 
 on:
   schedule:
-    - cron: '0 17 * * *'  # taeglich (UTC)
+    - cron: '0 11 * * *'  # morgens 11:00 UTC = 12:00 Europe/Berlin (CET)
+    - cron: '0 18 * * *'  # abends 18:00 UTC = 19:00 Europe/Berlin (CET)
   workflow_dispatch:
     inputs:
       clip_id:
@@ -32,7 +33,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLIP_ID: ${{ inputs.clip_id }}
-          LIMIT_PER_RUN: '2'
+          LIMIT_PER_RUN: '1'
           MIN_DURATION: '20'
           WORK_DIR: /tmp/gta-edit
           WHISPER_MODEL: tiny
