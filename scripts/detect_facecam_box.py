@@ -30,9 +30,9 @@ def _frames(video, tmpdir, n=4):
         probe = subprocess.run(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "csv=p=0", video],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, timeout=60,
         )
-        duration = float(probe.stdout.strip())
+        duration = float(probe.stdout.decode("utf-8").strip())
     except Exception:
         duration = 60.0
     out = []

@@ -36,7 +36,7 @@ manifest = json.loads((CAP_DIR / "manifest.json").read_text(encoding="utf-8"))
 # Dauer des getrimmten Videos (fuer Fade-out und ffconcat-Liste)
 probe = subprocess.run(
     ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", SOURCE],
-    capture_output=True, text=True, check=True,
+    capture_output=True, encoding="utf-8", errors="replace", check=True,
 )
 duration = float(probe.stdout.strip()) - OFFSET
 fade_out = max(0.0, duration - 0.4)
@@ -142,7 +142,7 @@ cmd += [
     "-shortest", OUT,
 ]
 print(" ".join(cmd[:12]), "...")
-res = subprocess.run(cmd, capture_output=True, text=True)
+res = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
 if res.returncode != 0:
     print(res.stderr[-3000:])
     sys.exit(1)

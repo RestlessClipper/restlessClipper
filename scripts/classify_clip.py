@@ -64,9 +64,9 @@ def extract_frames(video, tmpdir):
         probe = subprocess.run(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "csv=p=0", video],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, timeout=60,
         )
-        duration = float(probe.stdout.strip())
+        duration = float(probe.stdout.decode("utf-8").strip())
     except Exception:
         duration = 60.0
     b64_frames = []
@@ -105,7 +105,7 @@ def _call(model, b64, key, timeout=25):
          "-H", f"Authorization: Bearer {key}",
          "-H", "Content-Type: application/json",
          "--data-binary", "@-"],
-        input=json.dumps(payload), capture_output=True, text=True, timeout=timeout + 10,
+        input=json.dumps(payload), capture_output=True, timeout=timeout + 10,
     )
     try:
         d = json.loads(res.stdout)
@@ -128,7 +128,7 @@ def _call_gemini(b64, key, model, timeout=25):
     res = subprocess.run(
         ["curl", "-s", "--max-time", str(timeout), "-X", "POST", url,
          "-H", "Content-Type: application/json", "--data-binary", "@-"],
-        input=json.dumps(payload), capture_output=True, text=True, timeout=timeout + 10,
+        input=json.dumps(payload), capture_output=True, timeout=timeout + 10,
     )
     try:
         d = json.loads(res.stdout)
@@ -154,7 +154,7 @@ def _call_groq(b64, key, model, timeout=25):
          "https://api.groq.com/openai/v1/chat/completions",
          "-H", f"Authorization: Bearer {key}",
          "-H", "Content-Type: application/json", "--data-binary", "@-"],
-        input=json.dumps(payload), capture_output=True, text=True, timeout=timeout + 10,
+        input=json.dumps(payload), capture_output=True, timeout=timeout + 10,
     )
     try:
         d = json.loads(res.stdout)
