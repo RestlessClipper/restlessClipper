@@ -38,3 +38,7 @@ Thumbs.db
 tmp-render/
 tmp-refs/
 tmp-daily-test/
+
+# Temporäre Dateien der Pipeline
+tmp-daily-edit/
+tmp-daily-test/

@@ -110,7 +110,7 @@ def select_clips():
     now = datetime.now(timezone.utc)
     picked = []
     for c in pool.values():
-        if c.get("layout") != "split":
+        if c.get("layout") not in ("split", "fullscreen"):
             continue
         if (c.get("duration_seconds") or 0) < MIN_DURATION:
             continue
@@ -596,15 +596,20 @@ def process_clip(clip, face_config):
     if os.environ.get("SKIP_VISION") != "1":
         _kind = _classify_clip_visual(src)
         print(f"  Vision-Klassifikation: {_kind}", flush=True)
-        if _kind in ("facecam", "gameplay"):
-            raise SkipClip(f"visuell als '{_kind}' erkannt -> kein Split-Clip (Fullscreen)")
+        if _kind == "facecam":
+            raise SkipClip(f"visuell als 'facecam' erkannt -> kein Split-Clip und kein Gameplay-Clip")
+        if _kind == "gameplay":
+            layout = "fullscreen"  # kein Facecam, nur Gameplay -> Fullscreen-Render
+            cap_y = "1200"  # Caption-Zentrum (in der sicheren Zone zwischen Top-8% und Bottom-20%)
+            head_y = "300"   # Headline-Zentrum (knapp unter der Top-8%-SafeZone)
 
     cfg = face_config.get(streamer) or {}
-    layout = "split"
-    cap_y = str(cfg.get("cap_y", "")) or None
-    head_y = str(cfg.get("headline_y", "")) or None
-    if cfg.get("position") == "bottom":
-        layout = "split_bottom"
+    if layout != "fullscreen":
+        layout = "split"
+        cap_y = str(cfg.get("cap_y", "")) or None
+        head_y = str(cfg.get("headline_y", "")) or None
+        if cfg.get("position") == "bottom":
+            layout = "split_bottom"
 
     # ---------- Facecam-Box pro Clip bestimmen ----------
     # Facecam-Position und -Groesse variieren von Clip zu Clip. Wenn der
@@ -612,7 +617,11 @@ def process_clip(clip, face_config):
     # bestimmt (statt statischer Config). Ist die KI nicht erreichbar
     # ('unknown'), greift Config + deterministischer Check als Fallback.
     face_box = face_h = None
-    if _kind == "split":
+    if layout == "fullscreen":
+        # Fullscreen: kein Facecam, keine Box, keine Crop-Aufloesung.
+        print("  Fullscreen-Clip: kein Facecam, direkter Fullscreen-Render", flush=True)
+        face_crop = screen_crop = None
+    elif _kind == "split":
         det = _run_facecam_box(src)
         if det:
             face_box, face_h = det["face"], int(det["face_h"])
@@ -622,29 +631,31 @@ def process_clip(clip, face_config):
             cap_y = head_y = None  # Caption/Headline-Position aus face_h ableiten
             print(f"  Dynamische Facecam-Box: {face_box} face_h={face_h} "
                   f"layout={layout} (corner={det.get('corner')}, conf={det.get('conf')})")
-    if face_box is None and cfg:
-        face_box, face_h = cfg["face"], int(cfg["face_h"])
-        if cfg.get("position") == "bottom":
-            layout = "split_bottom"
-        if not validate_facecam_in_video(src, expected_face_box=face_box, face_h=face_h, layout=layout):
-            raise SkipClip("kein Gesicht in der Facecam-Region erkannt -> Fullscreen-Clip, kein Split-Layout")
-        print(f"  Face-Config: {face_box} face_h={face_h} layout={layout} (Facecam im Clip bestätigt)")
-    if face_box is None:
-        raise SkipClip("keine verwertbare Facecam-Box -> kein Split-Layout")
+    if layout != "fullscreen":
+        if face_box is None and cfg:
+            face_box, face_h = cfg["face"], int(cfg["face_h"])
+            if cfg.get("position") == "bottom":
+                layout = "split_bottom"
+            if not validate_facecam_in_video(src, expected_face_box=face_box, face_h=face_h, layout=layout):
+                raise SkipClip("kein Gesicht in der Facecam-Region erkannt -> Fullscreen-Clip, kein Split-Layout")
+            print(f"  Face-Config: {face_box} face_h={face_h} layout={layout} (Facecam im Clip bestätigt)")
+        if face_box is None:
+            raise SkipClip("keine verwertbare Facecam-Box -> kein Split-Layout")
 
-    face_h = (face_h // 2) * 2  # gerade Werte noetig fuer yuv420p (sonst bricht ffmpeg ab)
-    face_crop, screen_crop = compute_crops(face_box, face_h)
-    if layout == "split_bottom":
-        seam = 1920 - face_h
-        if not cap_y:
-            cap_y = str(seam)          # Caption direkt an der Naht (wie Referenz)
-        if not head_y:
-            head_y = str(seam - 160)   # Headline oberhalb der Caption
-    else:
-        if not cap_y:
-            cap_y = str(face_h)        # Caption direkt unter der Facecam-Naht
-        if not head_y:
-            head_y = str(face_h + 160) # Headline unter der Caption
+    if layout != "fullscreen":
+        face_h = (face_h // 2) * 2  # gerade Werte noetig fuer yuv420p (sonst bricht ffmpeg ab)
+        face_crop, screen_crop = compute_crops(face_box, face_h)
+        if layout == "split_bottom":
+            seam = 1920 - face_h
+            if not cap_y:
+                cap_y = str(seam)          # Caption direkt an der Naht
+            if not head_y:
+                head_y = str(seam - 160)   # Headline oberhalb der Caption
+        else:
+            if not cap_y:
+                cap_y = str(face_h)        # Caption direkt unter der Facecam-Naht
+            if not head_y:
+                head_y = str(face_h + 160) # Headline unter der Caption
 
     _heartbeat("Transkription (Whisper) laeuft")
     try:
@@ -660,22 +671,34 @@ def process_clip(clip, face_config):
     headline = summarize(full_text, streamer, game)
     print(f"  Headline: {headline!r} (Offset {offset:.1f}s)")
 
+    out_video = workdir / "edited.mp4"
+
     caps_dir = workdir / "caps"
-    env = dict(os.environ,
-               TRANSCRIPT=str(transcript_path), OUT_DIR=str(caps_dir), FONT=str(FONT_PATH),
-               OFFSET_SEC=str(offset), HEADLINE=headline, CAP_Y=cap_y, HEADLINE_Y=head_y)
     _heartbeat("Caption-PNGs rendern")
     try:
+        env_make = dict(os.environ,
+                       TRANSCRIPT=str(transcript_path), OUT_DIR=str(caps_dir), FONT=str(FONT_PATH),
+                       OFFSET_SEC=str(offset), HEADLINE=headline, CAP_Y=cap_y, HEADLINE_Y=head_y)
         subprocess.run([sys.executable, str(ROOT / "scripts" / "make_caption_pngs.py")],
-                       check=True, env=env, capture_output=True, timeout=600)
+                       check=True, env=env_make, capture_output=True, timeout=600)
     finally:
         _stop_heartbeat()
 
-    out_video = workdir / "edited.mp4"
     env = dict(os.environ,
                SOURCE_VIDEO=str(src), OUT_VIDEO=str(out_video), CAPTION_DIR=str(caps_dir),
-               OFFSET_SEC=str(offset), LAYOUT=layout,
-               FACE_CROP=face_crop, SCREEN_CROP=screen_crop, FACE_H=str(face_h))
+               OFFSET_SEC=str(offset), LAYOUT=layout)
+    if layout != "fullscreen":
+        env["FACE_CROP"] = face_crop
+        env["SCREEN_CROP"] = screen_crop
+        env["FACE_H"] = str(face_h)
+    env = dict(os.environ,
+               SOURCE_VIDEO=str(src), OUT_VIDEO=str(out_video), CAPTION_DIR=str(caps_dir),
+               OFFSET_SEC=str(offset), LAYOUT=layout)
+    if layout != "fullscreen":
+        env["FACE_CROP"] = face_crop
+        env["SCREEN_CROP"] = screen_crop
+        env["FACE_H"] = str(face_h)
+
     _heartbeat("Video-Render laeuft")
     try:
         subprocess.run([sys.executable, str(ROOT / "scripts" / "render_edited.py")],

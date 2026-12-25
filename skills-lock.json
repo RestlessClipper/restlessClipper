@@ -1,5 +1,12 @@
 {
   "skills": {
+    "fullscreen-talking-head-edit": {
+      "commit": "72c3cedb096ca55afe47ced976450390df11414e",
+      "computedHash": "503dc7d6d670ab09b036d869ff112642a4a03c18d1ad93c955727be0b4ed6653",
+      "skillPath": "skills/fullscreen-talking-head-edit/SKILL.md",
+      "source": "rsdabid/claude-video-editing-skills",
+      "sourceType": "github"
+    },
     "tiktok-captions": {
       "commit": "1fd979a0d04d8f99c257526f42d4545343c6285f",
       "computedHash": "d9314a47ff14a156cdfe085bfc6ec350b0771e57677a31f429240f6624b93989",

@@ -13,6 +13,7 @@
 // ===========================================================================
 
 const MAX_CAPTION_CHARS = 2200;
+const MAX_HASHTAGS = 3;
 
 // Ereignis-Typ → natürlicher deutscher Hook (kein erfundener Kontext)
 const EVENT_HOOKS = {
@@ -64,14 +65,14 @@ export function buildCaptionRules({ eventType, streamerSlug, gameName, extraTags
   const hook = hooks[0];
 
   const tags = normalizeHashtags([
+    streamerHashtag(streamerSlug),
     'gta',
     'gtav',
     'gaming',
     'tiktokgaming',
     gameName ? gameName.replace(/\s+/g, '') : null,
-    streamerHashtag(streamerSlug),
     ...extraTags,
-  ]).slice(0, 8); // TikTok: nicht mehr als nötig
+  ]).slice(0, MAX_HASHTAGS);
 
   // Caption als schöner Hook-Text, der beschreibt, was im Clip passiert.
   // Kein Auto-Anfügen von Streamer/Spiel (die sollen nicht in die Caption).

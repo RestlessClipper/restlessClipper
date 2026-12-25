@@ -17,6 +17,7 @@ Env:
   HEADLINE_SIZE Default 54
 """
 import json
+import re
 import os
 from pathlib import Path
 
@@ -28,6 +29,10 @@ OFFSET = float(os.environ.get("OFFSET_SEC", "0"))
 FONT_SIZE = int(os.environ.get("FONT_SIZE", "48"))
 HEADLINE_SIZE = int(os.environ.get("HEADLINE_SIZE", "54"))
 HEADLINE = os.environ.get("HEADLINE", "")
+# Emoji raus (Montserrat kann sie nicht rendern -> sonst Tofu-Kaestchen)
+# Strippt: Emoji-Blocks (U+1F000-1FAFF, U+2600-27BF), Flags (Regional Indicator),
+# ZWJ (U+200D), Variationsselector (U+FE0E/U+FE0F), Combining Keycap (U+20E3)
+HEADLINE = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\U0001F1E6-\U0001F1FF\u200D\uFE0F\uFE0E\u20E3]", "", HEADLINE).strip()
 FONT_PATH = os.environ.get(
     "FONT", str(Path(__file__).resolve().parent.parent / "fonts" / "Montserrat-ExtraBold.ttf")
 )
@@ -45,7 +50,13 @@ with open(os.environ["TRANSCRIPT"], encoding="utf-8") as f:
 
 words = []
 for seg in data.get("segments", []):
+    # Musik/Nebengeraeusch-Segmente skippen (falls vom Transkript noch nicht gefiltert)
+    if float(seg.get("no_speech_prob", 0.0) or 0.0) > 0.5:
+        continue
     for w in seg.get("words", []):
+        # Unsichere Woerter (oft Halluzination bei Musik) skippen; Default 1.0 = behalten
+        if float(w.get("probability", 1.0) or 0.0) < 0.4:
+            continue
         text = w["word"].strip()
         start, end = float(w["start"]) - OFFSET, float(w["end"]) - OFFSET
         if text and end > 0:

@@ -18,6 +18,7 @@ import json
 import os
 import subprocess
 import sys
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 from pathlib import Path
 
 SOURCE = os.environ["SOURCE_VIDEO"]
@@ -26,7 +27,7 @@ CAP_DIR = Path(os.environ.get("CAPTION_DIR", "caption_pngs"))
 OFFSET = float(os.environ.get("OFFSET_SEC", "0"))
 FACE_CROP = os.environ.get("FACE_CROP", "416:245:1452:30")
 SCREEN_CROP = os.environ.get("SCREEN_CROP", "907:1080:490:0")
-FACE_H = int(os.environ.get("FACE_H", "634"))
+FACE_H = int(os.environ.get("FACE_H", "634") or 634)
 SCREEN_H = 1920 - FACE_H
 LAYOUT = os.environ.get("LAYOUT", "split")  # split | split_bottom | cover | letterbox
 
@@ -97,6 +98,13 @@ elif LAYOUT == "letterbox":
     graph = (
         f"[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
         f"pad=1080:1920:(ow-iw)/2:(oh-ih)/2,{fade_v}[v0]"
+    )
+elif LAYOUT == "fullscreen":
+    graph = (
+        f"[0:v]split=2[bgsrc][fgsrc];"
+        f"[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=30[bg];"
+        f"[fgsrc]scale=1080:-2[fg];"
+        f"[bg][fg]overlay=(W-w)/2:(H-h)/2,{fade_v}[v0]"
     )
 else:
     fw, fh, fx, fy = FACE_CROP.split(":")
