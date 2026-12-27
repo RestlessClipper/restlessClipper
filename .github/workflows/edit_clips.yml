@@ -1,4 +1,4 @@
-name: Edit Split Clips (taeglich)
+name: Edit Clips (taeglich)
 
 on:
   schedule:
@@ -26,7 +26,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           python -m pip install --quiet faster-whisper pillow yt-dlp
-      - name: Split-Clips editieren und hochladen
+      - name: Clips editieren und hochladen
         env:
           API_BASE: ${{ secrets.WORKER_API_BASE }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
