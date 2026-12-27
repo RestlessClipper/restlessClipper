@@ -863,7 +863,11 @@ export default {
 
       return err('not_found', 404);
     } catch (e) {
-      await log(env, 'error', 'worker', e.message, request.method + ' ' + path);
+      try {
+        await log(env, 'error', 'worker', e.message, request.method + ' ' + path);
+      } catch (logErr) {
+        // Logging darf den Fehler nie unterbrechen
+      }
       return err(e.message, 500);
     }
   },
