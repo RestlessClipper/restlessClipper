@@ -105,7 +105,16 @@ def select_clips():
         return [clip] if clip else []
     pool = {}
     for status in ("ready", "candidate"):
-        for c in api_get(f"/api/clips?status={status}&limit=200").get("clips", []):
+        # Retry-Logik: Worker crasht gelegentlich mit error 1101 (D1/Memory)
+        clips = []
+        for attempt in range(3):
+            try:
+                clips = api_get(f"/api/clips?status={status}&limit=20").get("clips", [])
+                break
+            except Exception:
+                import time
+                time.sleep(1)
+        for c in clips:
             pool[c["id"]] = c
     now = datetime.now(timezone.utc)
     picked = []
