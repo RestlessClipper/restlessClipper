@@ -388,58 +388,122 @@ def wrap_two_lines(text, max_chars=28):
     return line or text.strip()
 
 
+HEADLINE_SYSTEM = (
+    "Formuliere eine knappe deutsche TikTok-Headline (max. 7 Woerter, ein Satz, "
+    "keine Anfuehrungszeichen, kein Emoji, Satz-Schreibweise), die beschreibt, "
+    "was im Clip passiert. Beispiele: 'rohat wird ausgelacht von den anderen', "
+    "'monte regt sich über Züge auf', 'lustiger Fehler im Spielablauf'. "
+    "Nicht einfach den Streamer und das Spiel nennen."
+)
+
+
+def _clean_headline(raw):
+    return (raw or "").strip().strip('"').split("\n")[0].strip()
+
+
+def _headline_ok(clean, text, streamer, game):
+    """Validiert die Headline: kurz und keine reine Transkript-Kopie."""
+    if not (0 < len(clean) <= 60):
+        return False
+    content_words = set(clean.lower().split())
+    transcript_words = set(text.lower().split())
+    allowed = {w.lower() for w in (streamer, game) if w}
+    content_no_game = content_words - {game.lower()} if game else content_words
+    transcript_no_game = transcript_words - {game.lower()} if game else transcript_words
+    common = (content_no_game & transcript_no_game) - allowed
+    return len(common) <= 3
+
+
 def summarize(text, streamer, game):
-    key = os.environ.get("OPENROUTER_API_KEY", "")
-    if key:
+    """Headline per LLM (Provider-Kette: OpenRouter -> Gemini -> Groq), Fallback extraktiv."""
+    messages = [
+        {"role": "system", "content": HEADLINE_SYSTEM},
+        {"role": "user", "content": f"Streamer: {streamer}, Spiel: {game}\nTranskript: {text[:1500]}"},
+    ]
+
+    def try_openrouter():
+        key = os.environ.get("OPENROUTER_API_KEY", "")
+        if not key:
+            return None
+        models = [os.environ.get("OPENROUTER_MODEL", "openrouter/free"),
+                  "google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"]
+        for model in dict.fromkeys(m for m in models if m):
+            try:
+                resp = _curl_json(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    {"model": model, "messages": messages, "max_tokens": 2000, "temperature": 0.3},
+                    method="POST",
+                    extra_headers=[f"Authorization: Bearer {key}"],
+                )
+                if not isinstance(resp, dict) or "error" in resp:
+                    print(f"  OpenRouter ({model}) fehlgeschlagen: {str(resp)[:200]}", flush=True)
+                    continue
+                choice = (resp.get("choices") or [{}])[0]
+                clean = _clean_headline((choice.get("message") or {}).get("content") or "")
+                if not clean:
+                    print(f"  OpenRouter ({model}) ohne Inhalt "
+                          f"(finish_reason={choice.get('finish_reason')}), naechstes Modell", flush=True)
+                    continue
+                if _headline_ok(clean, text, streamer, game):
+                    return clean
+                print(f"  OpenRouter ({model}) Headline unbrauchbar: {clean[:80]!r}", flush=True)
+            except Exception as e:
+                print(f"  OpenRouter ({model}) Fehler ({e})", flush=True)
+        return None
+
+    def try_gemini():
+        key = os.environ.get("GEMINI_API_KEY", "")
+        if not key:
+            return None
+        model = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
         try:
             resp = _curl_json(
-                "https://openrouter.ai/api/v1/chat/completions",
-                {
-                    "model": os.environ.get("OPENROUTER_MODEL", "openrouter/free"),
-                    "messages": [
-                        {"role": "system", "content": "Formuliere eine knappe deutsche TikTok-Headline (max. 7 Woerter, ein Satz, keine Anfuehrungszeichen, kein Emoji, Satz-Schreibweise), die beschreibt, was im Clip passiert. Beispiele: 'rohat wird ausgelacht von den anderen', 'monte regt sich über Züge auf', 'lustiger Fehler im Spielablauf'. Nicht einfach den Streamer und das Spiel nennen."},
-                        {"role": "user", "content": f"Streamer: {streamer}, Spiel: {game}\nTranskript: {text[:1500]}"},
-                    ],
-                    "max_tokens": 1000, "temperature": 0.3,
-                    "reasoning": {"exclude": True},
-                },
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}",
+                {"contents": [{"parts": [{"text": HEADLINE_SYSTEM + "\n\n" +
+                    f"Streamer: {streamer}, Spiel: {game}\nTranskript: {text[:1500]}"}]}]},
+                method="POST",
+            )
+            if not isinstance(resp, dict) or "error" in resp:
+                print(f"  Gemini fehlgeschlagen: {str(resp)[:200]}", flush=True)
+                return None
+            parts = resp["candidates"][0]["content"]["parts"]
+            clean = _clean_headline("".join(p.get("text", "") for p in parts))
+            if clean and _headline_ok(clean, text, streamer, game):
+                return clean
+            print(f"  Gemini Headline unbrauchbar: {clean[:80]!r}", flush=True)
+        except Exception as e:
+            print(f"  Gemini Fehler ({e})", flush=True)
+        return None
+
+    def try_groq():
+        key = os.environ.get("GROQ_API_KEY", "")
+        if not key:
+            return None
+        model = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+        try:
+            resp = _curl_json(
+                "https://api.groq.com/openai/v1/chat/completions",
+                {"model": model, "messages": messages, "max_tokens": 500, "temperature": 0.3},
                 method="POST",
                 extra_headers=[f"Authorization: Bearer {key}"],
             )
             if not isinstance(resp, dict) or "error" in resp:
-                print(f"  OpenRouter-Antrag fehlgeschlagen: {str(resp)[:300]}", flush=True)
-                raise RuntimeError("openrouter error")
-            message = (resp.get("choices") or [{}])[0].get("message") or {}
-            content = message.get("content") or ""
-            finish_reason = (resp.get("choices") or [{}])[0].get("finish_reason") or "unknown"
-            if not content:
-                print(f"  OpenRouter-Antwort ohne Inhalt (finish_reason={finish_reason}), Fallback aktiv", flush=True)
-                raise RuntimeError("empty openrouter content")
-            clean = content.strip().strip('"').split("\n")[0].strip()
-            if not clean:
-                print("  OpenRouter-Antwort ohne Inhalt, Fallback aktiv", flush=True)
-                raise RuntimeError("empty openrouter content")
-            if 0 < len(clean) <= 60:
-                # Validierung: kein einfacher Transkript-Satz (maximal 2 gemeinsame
-                # Worter mit Transkript, ausgenommen Streamer/Spielname; Spielname
-                # im Content wird nicht gegen die Überschneidung gewertet)
-                content_words = set(clean.lower().split())
-                transcript_words = set(text.lower().split())
-                allowed = {w.lower() for w in (streamer, game) if w}
-                # Spielname vom Abzug ausschließen: wenn Headline "ARK" enthält,
-                # ist das keine Ähnlichkeit zum Transkript, das ist nur der Spielname
-                content_no_game = content_words - {game.lower()} if game else content_words
-                transcript_no_game = transcript_words - {game.lower()} if game else transcript_words
-                common = (content_no_game & transcript_no_game) - allowed
-                if len(common) > 3:
-                    print(f"  OpenRouter-Content zu nah am Transkript ({common}), Fallback aktiv", flush=True)
-                    raise RuntimeError("content too similar to transcript")
-                return wrap_two_lines(clean)
+                print(f"  Groq fehlgeschlagen: {str(resp)[:200]}", flush=True)
+                return None
+            choice = (resp.get("choices") or [{}])[0]
+            clean = _clean_headline((choice.get("message") or {}).get("content") or "")
+            if clean and _headline_ok(clean, text, streamer, game):
+                return clean
+            print(f"  Groq Headline unbrauchbar: {clean[:80]!r}", flush=True)
         except Exception as e:
-            print(f"  OpenRouter-Summary fehlgeschlagen ({e}), Fallback aktiv")
+            print(f"  Groq Fehler ({e})", flush=True)
+        return None
+
+    for fn in (try_openrouter, try_gemini, try_groq):
+        clean = fn()
+        if clean:
+            return wrap_two_lines(clean)
     # Extraktiv-Fallback: immer sauberer Default, nie Transkript-Nonsens
-    # Neutraler Default, der faktisch nicht falsch ist (vermeidet "spielt {game}" bei
-    # Non-Game-Clips wie "Special Events")
     summary = f"{streamer} im Fokus"
     return wrap_two_lines(summary)
 
