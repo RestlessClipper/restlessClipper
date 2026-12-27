@@ -602,6 +602,7 @@ def process_clip(clip, face_config):
     # greift der deterministische Check weiter unten als Fallback -> nie blockiert.
     # Mit SKIP_VISION=1 laesst sich der Vision-Check abschalten.
     _kind = "unknown"
+    layout = "split"  # Default; bei Vision-Check 'gameplay' -> fullscreen
     if os.environ.get("SKIP_VISION") != "1":
         _kind = _classify_clip_visual(src)
         print(f"  Vision-Klassifikation: {_kind}", flush=True)
@@ -693,13 +694,6 @@ def process_clip(clip, face_config):
     finally:
         _stop_heartbeat()
 
-    env = dict(os.environ,
-               SOURCE_VIDEO=str(src), OUT_VIDEO=str(out_video), CAPTION_DIR=str(caps_dir),
-               OFFSET_SEC=str(offset), LAYOUT=layout)
-    if layout != "fullscreen":
-        env["FACE_CROP"] = face_crop
-        env["SCREEN_CROP"] = screen_crop
-        env["FACE_H"] = str(face_h)
     env = dict(os.environ,
                SOURCE_VIDEO=str(src), OUT_VIDEO=str(out_video), CAPTION_DIR=str(caps_dir),
                OFFSET_SEC=str(offset), LAYOUT=layout)
