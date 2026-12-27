@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Taegliche Edit-Pipeline NUR fuer Split-Screen-Clips (Facecam + Bildschirm):
+Taegliche Edit-Pipeline fuer Split- und Fullscreen-Clips
 aktuelle, laengere Split-Kandidaten aus der Worker-API holen, mit yt-dlp
 herunterladen, Facecam-Region bestimmen (Config oder OpenCV-Erkennung),
 deutsch transkribieren, Captions als PNGs rendern (Referenz-Stil), Split-
@@ -189,7 +189,7 @@ def validate_facecam_in_video(video, expected_face_box=None, face_h=None, layout
         probe = subprocess.run(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "csv=p=0", video],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=60,
         )
         try:
             duration = float(probe.stdout.strip())
@@ -449,7 +449,7 @@ def _classify_clip_visual(video):
     try:
         res = subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "classify_clip.py"), str(video)],
-            capture_output=True, text=True, timeout=180,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=180,
         )
         for line in reversed(res.stdout.strip().splitlines()):
             line = line.strip()
@@ -470,7 +470,7 @@ def _run_facecam_box(video):
     try:
         res = subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "detect_facecam_box.py"), str(video)],
-            capture_output=True, text=True, timeout=180,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=180,
         )
         for line in reversed(res.stdout.strip().splitlines()):
             line = line.strip()
@@ -564,7 +564,7 @@ def process_clip(clip, face_config):
         put = subprocess.run(
             ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-X", "PUT",
              "-H", "Content-Type: video/mp4", "--data-binary", f"@{out_video}", pres["uploadUrl"]],
-            capture_output=True, text=True, timeout=900,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=900,
         )
         if not put.stdout.strip().startswith("2"):
             raise RuntimeError(f"Upload PUT fehlgeschlagen (code={put.stdout.strip()}, err={put.stderr[-200:]})")
@@ -710,7 +710,7 @@ def process_clip(clip, face_config):
     put = subprocess.run(
         ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-X", "PUT",
          "-H", "Content-Type: video/mp4", "--data-binary", f"@{out_video}", pres["uploadUrl"]],
-        capture_output=True, text=True, timeout=900,
+        capture_output=True, encoding="utf-8", errors="replace", timeout=900,
     )
     code = put.stdout.strip()
     if not code.startswith("2"):

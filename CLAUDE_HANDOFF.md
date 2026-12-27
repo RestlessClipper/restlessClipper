@@ -55,7 +55,7 @@ Im Worker und in Skripten sind laut Plan und vorhandenem Projektstand Funktionen
 
 Der jüngste erkennbare Arbeitsstrang ist die automatische Bearbeitung geeigneter Split-Screen-Clips:
 
-1. Workflow: `.github/workflows/edit_daily.yml`, Zeitplan täglich um **17:00 UTC**, außerdem manuell startbar. Manueller Input `clip_id` erlaubt einen gezielten Testlauf.
+1. Workflow: `.github/workflows/edit_clips.yml`, Zeitplan täglich um **12:00 und 19:00 Berlin** (11:00 bzw. 18:00 UTC), außerdem manuell startbar. Manueller Input `clip_id` erlaubt einen gezielten Testlauf.
 2. Workflow installiert FFmpeg und Python-Pakete (`faster-whisper`, Pillow, OpenCV headless, yt-dlp) und startet `scripts/daily_edit.py`.
 3. Das Skript holt passende Clips über die Worker-API. Im normalen Lauf berücksichtigt es `split`-Clips mit Quelle, Mindestlänge (Workflow: 20 Sekunden), jüngeres Alter (Skriptstandard: 48 Stunden) und ein Lauf-Limit (Workflow: 2 Clips). Für manuelle `clip_id`-Läufe gelten andere Auswahlfilter.
 4. Quelle wird mit `yt-dlp` geladen. Facecam-Geometrie wird, falls vorhanden, aus `config/facecam_boxes.json` verwendet; sonst versucht `scripts/detect_facecam.py` die Region zu finden und überspringt ungeeignete Fälle.
@@ -65,7 +65,7 @@ Der jüngste erkennbare Arbeitsstrang ist die automatische Bearbeitung geeignete
 
 Bekannte Layout-/Facecam-Konfigurationen im aktuellen `config/facecam_boxes.json`: xrohat, papaplatte, trymacs, montanablack88 und rewinside. Für Rewinside wurde zuletzt die Facecam-Region unten rechts aktualisiert. Der Code rundet `face_h` auf gerade Pixelwerte, damit `yuv420p`/FFmpeg nicht an ungeraden Höhen scheitert.
 
-**Abgrenzung:** `edit_daily.yml` ist ein täglicher Edit-/Upload-Workflow. Aus dem Workflow allein folgt nicht, dass er einen TikTok-Post erstellt oder veröffentlicht. `daily.yml` ist im aktuellen Checkout weiterhin ein **Skeleton** mit einer Meldung, dass Phase 2–9 noch einzubauen seien. Verifiziere die tatsächlichen Endpunkte, weitere Workflows und Live-Konfiguration, bevor du behauptest, die gesamte tägliche Erkennung-bis-TikTok-Veröffentlichung laufe autonom.
+**Abgrenzung:** `edit_clips.yml` ist ein täglicher Edit-/Upload-Workflow. Aus dem Workflow allein folgt nicht, dass er einen TikTok-Post erstellt oder veröffentlicht. `daily.yml` ist im aktuellen Checkout weiterhin ein **Skeleton** mit einer Meldung, dass Phase 2–9 noch einzubauen seien. Verifiziere die tatsächlichen Endpunkte, weitere Workflows und Live-Konfiguration, bevor du behauptest, die gesamte tägliche Erkennung-bis-TikTok-Veröffentlichung laufe autonom.
 
 ## Stil- und Qualitätsanforderungen
 
@@ -77,11 +77,11 @@ Die Notizen in `referenzen/STILANALYSE.md` stammen aus vier untersuchten Clips; 
 - Die jüngste Edit-Pipeline nutzt wortbasierte, zeitgestempelte Caption-Overlays und eine zusammenfassende Headline.
 - Audio gehört zum Clip und soll verständlich sowie gleichmäßig sein.
 - Ende mit Loop-Bezug oder Kommentarfrage; Fakten müssen stimmen und eine Quelle haben.
-- Nach jedem Render `npx hyperframes lint`, `ffprobe` (Format, Länge, Audiospur) und Einzelbilder (Anfang/Mitte/Ende) prüfen. Die aktuelle Split-Edit-Pipeline umgeht HyperFrames und rendert direkt mit FFmpeg; vor ihrer Erweiterung HyperFrames-Dokumentation lesen und diese Abweichung gemäß Nutzerpräferenz beheben.
+- Nach jedem Render `npx hyperframes lint`, `ffprobe` (Format, Länge, Audiospur) und Einzelbilder (Anfang/Mitte/Ende) prüfen. Die aktuelle Edit-Pipeline umgeht HyperFrames und rendert direkt mit FFmpeg; vor ihrer Erweiterung HyperFrames-Dokumentation lesen und diese Abweichung gemäß Nutzerpräferenz beheben.
 
 ## Workflows und wichtige Skripte
 
-- `.github/workflows/edit_daily.yml` – tägliche Split-Clip-Bearbeitung; der aktuell sichtbarste neue Workflow.
+- `.github/workflows/edit_clips.yml` – tägliche Split-Clip-Bearbeitung; der aktuell sichtbarste neue Workflow.
 - `.github/workflows/chat_collector.yml` – Chat-Collector, laut früherer Übergabe alle fünf Minuten.
 - `.github/workflows/daily.yml` – derzeit nur Skeleton; nicht mit der Edit-Pipeline verwechseln.
 - `.github/workflows/render.yml`, `test.yml`, `ci.yml` – weitere Workflow-Dateien; Inhalt und aktive Nutzung bei Bedarf prüfen.
@@ -142,7 +142,7 @@ git --no-pager diff
 
 1. Zuerst Status, aktuellen Commit, aktive Branches und relevante Dateien selbst prüfen; diese Übergabe ist eine Orientierung, kein Ersatz für den Code.
 2. `PLAN.md` gegen den tatsächlichen Code-/Workflow-Stand abgleichen. Der dortige Phasenmarker Phase 1 ist offensichtlich nicht mit den späteren Phasen-Checklisten und aktuellen Commits synchron. Vor Änderungen am Plan den tatsächlichen gewünschten Phasenstatus klären oder nur die Diskrepanz dokumentieren.
-3. Prüfen, ob `edit_daily.yml` erfolgreich gelaufen ist und ob die API-URL sowie erforderlichen GitHub-Secrets gesetzt sind – nur Status/Existenz verifizieren, niemals Secret-Werte ausgeben.
+3. Prüfen, ob `edit_clips.yml` erfolgreich gelaufen ist und ob die API-URL sowie erforderlichen GitHub-Secrets gesetzt sind – nur Status/Existenz verifizieren, niemals Secret-Werte ausgeben.
 4. Den kompletten Lauf von Clip-Auswahl bis `ready` mit einem autorisierten, gezielt ausgewählten Clip sicher testen. Ein `ready`-Status allein belegt noch keine TikTok-Veröffentlichung.
 5. Zernio-Presign, tatsächlichen Upload und TikTok-Post getrennt testen, nur mit Nutzerfreigabe und gültigen, sicher hinterlegten Secrets.
 6. Vor Migrationen Remote-Schema prüfen. Vor Render-Freigabe Ausgabe mit `ffprobe`, Audio- und Bildkontrolle validieren; Mängel beheben und neu rendern.
