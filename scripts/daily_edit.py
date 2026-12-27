@@ -110,7 +110,7 @@ def select_clips():
     now = datetime.now(timezone.utc)
     picked = []
     for c in pool.values():
-        if c.get("layout") not in ("split", "fullscreen"):
+        if c.get("layout") not in ("split", "fullscreen", "facecam"):
             continue
         if (c.get("duration_seconds") or 0) < MIN_DURATION:
             continue
