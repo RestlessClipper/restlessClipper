@@ -1,7 +1,7 @@
 # Test Report – GTA Clipping Platform
 
-**Stand:** 2026-11-17  
-**Phase:** 0 – Machbarkeitsanalyse
+**Stand:** 2026-12-29  
+**Phase:** 2 – Streamer-Monitoring
 
 ## Phase 0 – Recherche und Analyse
 
@@ -59,7 +59,10 @@
 
 ## Phase 1 – Projektgrundlage
 
-*(Wird nach Nutzerfreigabe erstellt)*
+### T011 – Unit-Tests (worker/src/lib/*.test.js)
+**Datum:** 2026-12-29  
+**Ergebnis:** ✅ Bestanden  
+**Details:** 116/116 Tests bestanden (Clip-Planung, Audioanalyse, Videoanalyse, Hype-Detektion, Safe-Zone, Untertitel, Reframing, QC, Zernio, Publishing Queue, Performance).
 
 ---
 
@@ -68,6 +71,6 @@
 | Phase | Tests | Bestanden | Fehlgeschlagen |
 |-------|-------|-----------|----------------|
 | 0 | 10 | 10 | 0 |
-| 1 | – | – | – |
+| 1 | 116 | 116 | 0 |
 
-**Status:** Phase 0 erfolgreich abgeschlossen. Bereit für Phase 1.
+**Status:** Phase 0 und Phase 1 abgeschlossen. Bereit für Phase 2 (Streamer-Monitoring).

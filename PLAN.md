@@ -1,6 +1,6 @@
 # Plan – GTA Clipping Platform
 
-Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
+Aktuelle Phase: **Phase 2 – Streamer-Monitoring** (Phase 0 und 1 abgeschlossen)
 
 ## Phase 0 – Machbarkeitsprüfung ✅
 - [x] Anforderungen analysieren (MASTERPROMPT)
@@ -25,8 +25,8 @@ Aktuelle Phase: **Phase 1 – Projektgrundlage** (Phase 0 abgeschlossen)
 - [x] Dashboard-Grundgerüst (Cloudflare Pages, dunkel, responsive, 6 Bereiche als Skelett)
 - [x] Anmeldung (Supabase Auth, JWT) – Skelett in `worker/src/index.js` (`requireAuth`)
 - [x] Logging-Konzept (GitHub Actions Logs, Workers Logs, Error-Tabelle)
-- [ ] Tests ausführen und Phase 1 abhaken
-- [ ] Nutzer: Repository anlegen, Secrets eintragen, Deploy freigeben
+- [x] Tests ausführen und Phase 1 abhaken (116/116 Unit-Tests bestanden, TEST_REPORT.md aktualisiert)
+- [x] Nutzer: Repository angelegt, Secrets eingetragen, Deploy freigegeben (Worker live, Pipeline postet täglich auf TikTok)
 
 ## Phase 2 – Streamer-Monitoring
 - [x] Twitch-Anbindung (Helix API, App-Access-Token mit Caching)
