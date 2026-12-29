@@ -52,7 +52,7 @@ test('QC: zu kurzer Clip', () => {
 });
 
 test('QC: zu langer Clip', () => {
-  const r = runQC({ id: 5, duration_seconds: 60 }, validProbe);
+  const r = runQC({ id: 5, duration_seconds: 100 }, validProbe);
   assert.equal(r.passed, false);
 });
 

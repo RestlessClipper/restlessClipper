@@ -18,7 +18,7 @@ const DEFAULT_QC_CONFIG = {
   target_width: 1080,
   target_height: 1920,
   min_duration: 8,
-  max_duration: 45,
+  max_duration: 90,          // erlaubt wurde von 45 auf 90 (laengere Clips fuer Geld-Content)
   min_audio_bitrate: 64000,   // 64 kbps
   max_black_pct: 15,          // max 15% schwarze Pixel
   min_words_per_clip: 1,      // mindestens ein Untertitel

@@ -33,7 +33,7 @@ API_BASE = os.environ.get("API_BASE", "https://gta-clipping-platform.gta-clippin
 WORK_DIR = Path(os.environ.get("WORK_DIR", "/tmp/gta-edit" if os.name != "nt" else ROOT / "tmp-daily-edit"))
 LIMIT = int(os.environ.get("LIMIT_PER_RUN", "2"))
 MIN_DURATION = float(os.environ.get("MIN_DURATION", "20"))
-MAX_DURATION = float(os.environ.get("MAX_DURATION", "45"))  # wie QC-Default im Worker
+MAX_DURATION = float(os.environ.get("MAX_DURATION", "90"))  # wie QC-Default im Worker (erhöht von 45)
 MAX_AGE_HOURS = float(os.environ.get("MAX_AGE_HOURS", "48"))
 FORCE_CLIP_ID = os.environ.get("CLIP_ID", "")
 FONT_PATH = ROOT / "fonts" / "Montserrat-ExtraBold.ttf"
