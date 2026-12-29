@@ -36,6 +36,6 @@ jobs:
           LIMIT_PER_RUN: '1'
           MIN_DURATION: '20'
           WORK_DIR: /tmp/gta-edit
-          WHISPER_MODEL: tiny
+          WHISPER_MODEL: small
           PYTHONUNBUFFERED: '1'
         run: python scripts/daily_edit.py

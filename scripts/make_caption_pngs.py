@@ -74,7 +74,7 @@ for w in words:
     if cur:
         width_next = sum(measurer0.textlength(x["word"], font=font) for x in cur) \
             + space_w0 * len(cur) + measurer0.textlength(w["word"], font=font)
-    if not cur or len(cur) >= 6 or gap > 0.35 or (len(cur) >= 4 and gap > 0.05) or (dur > 2.2 and gap > 0.1) or (len(cur) >= 3 and width_next > 620):
+    if not cur or len(cur) >= 6 or gap > 0.35 or (len(cur) >= 4 and gap > 0.05) or dur > 2.2 or width_next > 620:
         chunks.append([w])
     else:
         cur.append(w)
