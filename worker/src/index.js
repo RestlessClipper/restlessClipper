@@ -72,8 +72,19 @@ async function getStreamers(env) {
 }
 
 async function upsertStreamer(env, body) {
-  const { id, display_name, platform_id = 'twitch', priority = 5, monitoring_enabled = 1 } = body || {};
-  if (!id || !display_name) return err('id and display_name required');
+  const b = body || {};
+  const id = b.id;
+  if (!id) return err('id required');
+  // Bestehende Werte übernehmen, damit Partial-Updates (nur Priorität oder nur
+  // Monitoring) die übrigen Felder nicht auf Defaults zurücksetzen.
+  const existing = await get(env, `SELECT * FROM streamers WHERE id = ?`, [id]);
+  if (!existing && !b.display_name) return err('id and display_name required');
+  const display_name = b.display_name ?? existing.display_name;
+  const platform_id = b.platform_id ?? existing?.platform_id ?? 'twitch';
+  const priority = b.priority ?? existing?.priority ?? 5;
+  const monitoring_enabled = b.monitoring_enabled != null
+    ? (b.monitoring_enabled ? 1 : 0)
+    : (existing?.monitoring_enabled ?? 1);
   await run(env, `INSERT INTO streamers (id, display_name, platform_id, priority, monitoring_enabled, updated_at)
                    VALUES (?, ?, ?, ?, ?, datetime('now'))
                    ON CONFLICT(id) DO UPDATE SET
@@ -82,7 +93,16 @@ async function upsertStreamer(env, body) {
                      priority = excluded.priority,
                      monitoring_enabled = excluded.monitoring_enabled,
                      updated_at = datetime('now')`,
-                   [id, display_name, platform_id, priority, monitoring_enabled ? 1 : 0]);
+                   [id, display_name, platform_id, priority, monitoring_enabled]);
+  return json({ ok: true });
+}
+
+async function deleteStreamer(env, id) {
+  if (!id) return err('streamer id required');
+  // Bestehende Permissions und Statistiken eines Streamers werden mit gelöscht,
+  // damit keine verwaisten Rechte-Einträge bleiben.
+  await run(env, `DELETE FROM permissions WHERE streamer_id = ?`, [id]);
+  await run(env, `DELETE FROM streamers WHERE id = ?`, [id]);
   return json({ ok: true });
 }
 
@@ -593,6 +613,10 @@ export default {
       if (path === '/api/streamers' && method === 'POST') {
         const body = await request.json().catch(() => ({}));
         return upsertStreamer(env, body);
+      }
+      if (path === '/api/streamers' && method === 'DELETE') {
+        const { id } = await request.json().catch(() => ({}));
+        return deleteStreamer(env, id);
       }
 
       // ── Sessions ──

@@ -32,7 +32,7 @@ Aktuelle Phase: **Phase 2 – Streamer-Monitoring** (Phase 0 und 1 abgeschlossen
 - [x] Twitch-Anbindung (Helix API, App-Access-Token mit Caching)
 - [x] Stream-Erkennung (online/offline, Kategorie, **alle Streamer relevant – keine GTA-Einschränkung mehr**)
 - [x] Chat-Erfassung (anonymes IRC via justinfan, kein OAuth; EventSub-Webhook erfordert channel:bot vom Streamer – nicht vorausgesetzt)
-- [ ] Streamer-Verwaltung (Dashboard: hinzufügen, entfernen, priorisieren) – API-Endpunkt existiert, UI folgt
+- [x] Streamer-Verwaltung (Dashboard: hinzufügen, entfernen, priorisieren) – Formular, ▲▼-Priorität, Monitoring-Toggle, Löschen; DELETE /api/streamers
 - [x] Stream-Aktivität dokumentieren (Sessions, Zeitfenster, started_at/ended_at, is_gta=1 für alle)
 - [x] Cron-Job (alle 5 Min) synchronisiert Live-Status in D1
 - [x] /api/chat Endpunkt für anonyme Chat-Eingabe

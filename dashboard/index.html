@@ -59,8 +59,14 @@ button.sec { background:#232833; }
   </section>
   <section id="streamer" class="card">
     <h3>Streamer-Verwaltung</h3>
-    <table><thead><tr><th>Name</th><th>Plattform</th><th>Priorität</th><th>Rechte</th><th>Monitoring</th></tr></thead>
-    <tbody id="streamer-body"><tr><td colspan="5" style="color:var(--muted)">Wird geladen …</td></tr></tbody></table>
+    <form id="streamer-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <input id="s-id" placeholder="ID (z. B. papaplatte)" required style="flex:1;min-width:140px;padding:8px;border-radius:6px;border:1px solid #2a2e37;background:#232833;color:var(--text)">
+      <input id="s-name" placeholder="Anzeigename" required style="flex:1;min-width:140px;padding:8px;border-radius:6px;border:1px solid #2a2e37;background:#232833;color:var(--text)">
+      <input id="s-prio" type="number" value="5" min="1" max="10" title="Priorität (1 = höchste)" style="width:80px;padding:8px;border-radius:6px;border:1px solid #2a2e37;background:#232833;color:var(--text)">
+      <button type="submit">Hinzufügen</button>
+    </form>
+    <table><thead><tr><th>Name</th><th>Plattform</th><th>Priorität</th><th>Rechte</th><th>Monitoring</th><th>Aktionen</th></tr></thead>
+    <tbody id="streamer-body"><tr><td colspan="6" style="color:var(--muted)">Wird geladen …</td></tr></tbody></table>
   </section>
   <section id="perf" class="card">
     <h3>Performance</h3>
@@ -78,22 +84,97 @@ button.sec { background:#232833; }
 </main>
 <script>
 const API = (window.location.protocol === 'file:' ? 'http://localhost:8787' : '') + '/api';
+let currentStreamers = [];
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderStreamers() {
+  const body = document.querySelector('#streamer-body');
+  body.innerHTML = currentStreamers.map(x =>
+    `<tr>
+      <td><strong>${escapeHtml(x.display_name)}</strong></td>
+      <td>${escapeHtml(x.platform_id)}</td>
+      <td><span style="color:var(--muted)">${x.priority}</span>
+          <button data-action="prio-up" data-id="${escapeHtml(x.id)}" style="padding:2px 6px;font-size:12px">▲</button>
+          <button data-action="prio-down" data-id="${escapeHtml(x.id)}" style="padding:2px 6px;font-size:12px">▼</button></td>
+      <td><span class="badge ${x.rights_status === 'unchecked' ? 'warn' : 'ok'}">${x.rights_status}</span></td>
+      <td><button data-action="monitoring" data-id="${escapeHtml(x.id)}" data-val="${x.monitoring_enabled ? 0 : 1}" style="padding:2px 8px;font-size:12px">${x.monitoring_enabled ? 'AUS' : 'AN'}</button></td>
+      <td><button data-action="delete" data-id="${escapeHtml(x.id)}" style="background:var(--danger);padding:2px 8px;font-size:12px">Löschen</button></td>
+    </tr>`).join('') || '<tr><td colspan="6">Keine Streamer</td></tr>';
+}
+
+async function loadStreamers() {
+  try {
+    const st = await fetch(API + '/streamers').then(r => r.json());
+    currentStreamers = st.streamers || [];
+    renderStreamers();
+  } catch (e) {
+    console.error('Streamer laden fehlgeschlagen', e);
+  }
+}
+
+async function apiStreamer(method, payload) {
+  const res = await fetch(API + '/streamers', {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(await res.text());
+}
+
+document.querySelector('#streamer-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.querySelector('#s-id').value.trim();
+  const name = document.querySelector('#s-name').value.trim();
+  const prio = Number(document.querySelector('#s-prio').value) || 5;
+  try {
+    await apiStreamer('POST', { id, display_name: name, priority: prio });
+    document.querySelector('#s-id').value = '';
+    document.querySelector('#s-name').value = '';
+    await loadStreamers();
+  } catch (err) {
+    alert('Streamer nicht hinzugefügt: ' + err.message);
+  }
+});
+
+document.querySelector('#streamer-body').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  const action = btn.dataset.action;
+  try {
+    if (action === 'delete') {
+      await apiStreamer('DELETE', { id });
+    } else if (action === 'monitoring') {
+      await apiStreamer('POST', { id, monitoring_enabled: btn.dataset.val === '1' });
+    } else if (action === 'prio-up' || action === 'prio-down') {
+      const streamer = currentStreamers.find(s => s.id === id);
+      if (!streamer) return;
+      const newPrio = action === 'prio-up' ? Math.max(1, streamer.priority - 1) : Math.min(10, streamer.priority + 1);
+      await apiStreamer('POST', { id, priority: newPrio });
+    }
+    await loadStreamers();
+  } catch (err) {
+    alert('Aktion fehlgeschlagen: ' + err.message);
+  }
+});
+
 async function load() {
   try {
-    const [s, st, clips] = await Promise.all([
+    const [s, clips] = await Promise.all([
       fetch(API + '/stats').then(r => r.json()),
-      fetch(API + '/streamers').then(r => r.json()),
       fetch(API + '/clips').then(r => r.json()),
     ]);
-    document.querySelector('#live-grid').innerHTML = Object.entries(s).slice(0,4).map(([k,v]) =>
+    document.querySelector('#live-grid').innerHTML = Object.entries(s).slice(0, 4).map(([k, v]) =>
       `<div class="stat"><b>${Array.isArray(v) ? v.length : '–'}</b><span>${k}</span></div>`).join('');
-    document.querySelector('#streamer-body').innerHTML = (st.streamers || []).map(x =>
-      `<tr><td>${x.display_name}</td><td>${x.platform_id}</td><td>${x.priority}</td><td><span class="badge ${x.rights_status === 'unchecked' ? 'warn' : 'ok'}">${x.rights_status}</span></td><td>${x.monitoring_enabled ? 'an' : 'aus'}</td></tr>`).join('') || '<tr><td colspan="5">Keine Streamer</td></tr>';
     document.querySelector('#clips-body').innerHTML = (clips.clips || []).map(c =>
-      `<tr><td>${c.streamer_id}</td><td>–</td><td>–</td><td>–</td><td>${c.duration_seconds || '–'}s</td><td><span class="badge ${c.status === 'published' ? 'ok' : c.status === 'candidate' ? 'warn' : 'err'}">${c.status}</span></td></tr>`).join('') || '<tr><td colspan="6">Keine Clips</td></tr>';
+      `<tr><td>${escapeHtml(c.streamer_id || '–')}</td><td>–</td><td>–</td><td>–</td><td>${c.duration_seconds || '–'}s</td><td><span class="badge ${c.status === 'published' ? 'ok' : c.status === 'candidate' ? 'warn' : 'err'}">${c.status}</span></td></tr>`).join('') || '<tr><td colspan="6">Keine Clips</td></tr>';
     const costs = s.costs || [];
     document.querySelector('#cost-grid').innerHTML = costs.map(c =>
-      `<div class="stat"><b>${c.pct ?? '–'}%</b><span>${c.service} · ${c.metric}<br>${c.used}${c.limit ? ' / ' + c.limit : ''}</span></div>`).join('') || '<div class="stat"><b>0%</b><span>Keine Kontingente überschritten</span></div>';
+      `<div class="stat"><b>${c.pct ?? '–'}%</b><span>${escapeHtml(c.service)} · ${escapeHtml(c.metric)}<br>${c.used}${c.limit ? ' / ' + c.limit : ''}</span></div>`).join('') || '<div class="stat"><b>0%</b><span>Keine Kontingente überschritten</span></div>';
+    await loadStreamers();
   } catch (e) {
     console.error(e);
   }
