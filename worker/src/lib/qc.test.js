@@ -51,9 +51,10 @@ test('QC: zu kurzer Clip', () => {
   assert.ok(r.checks.find((c) => c.name === 'Clip-Länge').status === 'failed');
 });
 
-test('QC: zu langer Clip', () => {
+test('QC: langer Clip (kein Max-Limit mehr) besteht die Dauer-Check', () => {
   const r = runQC({ id: 5, duration_seconds: 100 }, validProbe);
-  assert.equal(r.passed, false);
+  assert.equal(r.passed, true);
+  assert.ok(r.checks.find((c) => c.name === 'Clip-Länge').status === 'passed');
 });
 
 test('QC: schwarzer Bereich zu hoch', () => {

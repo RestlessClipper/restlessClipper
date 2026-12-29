@@ -17,11 +17,10 @@ import { all, run } from './db.js';
 const DEFAULT_QC_CONFIG = {
   target_width: 1080,
   target_height: 1920,
-  min_duration: 8,
-  max_duration: 90,          // erlaubt wurde von 45 auf 90 (laengere Clips fuer Geld-Content)
-  min_audio_bitrate: 64000,   // 64 kbps
-  max_black_pct: 15,          // max 15% schwarze Pixel
-  min_words_per_clip: 1,      // mindestens ein Untertitel
+  min_duration: 20,            // Mindestlänge 20 Sekunden
+  min_audio_bitrate: 64000,    // 64 kbps
+  max_black_pct: 15,           // max 15% schwarze Pixel
+  min_words_per_clip: 1,       // mindestens ein Untertitel
 };
 
 const QC_PASS = 'passed';
@@ -87,11 +86,11 @@ export function runQC(clip, probe, measurements = {}, cfg = DEFAULT_QC_CONFIG) {
 
   // 3) Dauer
   const duration = Number(clip.duration_seconds || fmt.duration || 0);
-  const durationOk = duration >= c.min_duration && duration <= c.max_duration;
+  const durationOk = duration >= c.min_duration;
   checks.push({
     name: 'Clip-Länge',
     status: durationOk ? 'passed' : 'failed',
-    detail: `${duration.toFixed(2)}s (Ziel ${c.min_duration}-${c.max_duration}s)`,
+    detail: `${duration.toFixed(2)}s (mind. ${c.min_duration}s)`,
   });
   if (!durationOk) {
     failed = true;
