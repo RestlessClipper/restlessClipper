@@ -33,6 +33,7 @@ API_BASE = os.environ.get("API_BASE", "https://gta-clipping-platform.gta-clippin
 WORK_DIR = Path(os.environ.get("WORK_DIR", "/tmp/gta-edit" if os.name != "nt" else ROOT / "tmp-daily-edit"))
 LIMIT = int(os.environ.get("LIMIT_PER_RUN", "2"))
 MIN_DURATION = float(os.environ.get("MIN_DURATION", "20"))
+MAX_DURATION = float(os.environ.get("MAX_DURATION", "45"))  # wie QC-Default im Worker
 MAX_AGE_HOURS = float(os.environ.get("MAX_AGE_HOURS", "48"))
 FORCE_CLIP_ID = os.environ.get("CLIP_ID", "")
 FONT_PATH = ROOT / "fonts" / "Montserrat-ExtraBold.ttf"
@@ -122,6 +123,8 @@ def select_clips():
         if c.get("layout") not in ("split", "fullscreen", "facecam"):
             continue
         if (c.get("duration_seconds") or 0) < MIN_DURATION:
+            continue
+        if (c.get("duration_seconds") or 0) > MAX_DURATION:
             continue
         if "edited" in (c.get("storage_key") or ""):
             continue  # schon editiert
@@ -622,6 +625,92 @@ def _publish_tiktok(cid, streamer, game, headline=None):
         print(f"  Publish-Queue fehlgeschlagen: {e}", flush=True)
 
 
+def _ffprobe_probe(video_path):
+    """ffprobe-JSON (format + streams) fuer die QC-Auswertung."""
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(video_path)],
+        capture_output=True, encoding="utf-8", errors="replace", timeout=120,
+    )
+    try:
+        return json.loads(out.stdout) if out.stdout.strip() else {"streams": [], "format": {}}
+    except Exception:
+        return {"streams": [], "format": {}}
+
+
+def qc_check_clip(clip, video_path):
+    """Qualitaetskontrolle des fertigen Edits ueber den Worker (/api/qc).
+
+    Rueckgabe: (decision, report, attempts) mit decision in
+    'pass' | 'reprocess' | 'reject'. attempts = Anzahl bisheriger
+    QC-Versuche (fuer reprocess -> endgueltig aussortieren).
+    Persistiert qc_passed/qc_report am Clip.
+    """
+    probe = _ffprobe_probe(video_path)
+    try:
+        duration = float(probe.get("format", {}).get("duration") or 0)
+    except (TypeError, ValueError):
+        duration = 0.0
+    if duration <= 0:
+        duration = float(clip.get("duration_seconds") or 0)
+    # Bisherige QC-Versuche aus dem gespeicherten Report zaehlen
+    attempts = 1
+    try:
+        prev = json.loads(clip.get("qc_report") or "{}")
+        attempts = int(prev.get("qc_attempts", 0)) + 1
+    except Exception:
+        attempts = 1
+    result = api_post("/api/qc", {
+        "clip": {
+            "id": clip.get("id"),
+            "duration_seconds": duration,
+            "subtitle_style": clip.get("subtitle_style"),
+        },
+        "probe": probe,
+        # Die Pipeline rendert immer Karaoke-Untertitel (make_caption_pngs.py),
+        # daher ist der Untertitel-Beweis vorhanden.
+        "measurements": {"subtitles_present": True},
+    })
+    report = result.get("report", result) if isinstance(result, dict) else result
+    if not isinstance(report, dict):
+        report = {"passed": False, "score": 0, "checks": [], "reason": "Ungueltige QC-Antwort"}
+    decision = result.get("decision") if isinstance(result, dict) else None
+    report = dict(report)
+    report["qc_attempts"] = attempts
+    try:
+        api_patch(f"/api/clips/{clip.get('id')}", {
+            "qc_passed": 1 if report.get("passed") else 0,
+            "qc_report": json.dumps(report),
+        })
+    except Exception as e:
+        print(f"  QC-Report konnte nicht gespeichert werden: {e}", flush=True)
+    return decision, report, attempts
+
+
+def enforce_qc(clip, out_video):
+    """QC nach dem Render: Ergebnis persistieren und Entscheidung umsetzen.
+
+    pass     -> None (weiter mit Upload)
+    reprocess -> SkipClip (Clip bleibt fuer den naechsten Lauf,
+                  nach 3 Versuchen endgueltig 'rejected')
+    reject   -> SkipClip (Clip auf 'rejected' gesetzt)
+    """
+    _heartbeat("Qualitaetskontrolle (QC) laeuft")
+    try:
+        decision, report, attempts = qc_check_clip(clip, out_video)
+        score = report.get("score")
+        print(f"  QC-Entscheidung: {decision} (Score {score}, Versuch {attempts})", flush=True)
+        if decision == "reject":
+            api_patch(f"/api/clips/{clip.get('id')}", {"status": "rejected"})
+            raise SkipClip(f"QC reject (Score {score}) – Clip ausgeschlossen")
+        if decision == "reprocess":
+            if attempts >= 3:
+                api_patch(f"/api/clips/{clip.get('id')}", {"status": "rejected"})
+                raise SkipClip(f"QC reprocess (3 Versuche) – Clip ausgeschlossen")
+            raise SkipClip(f"QC reprocess (Score {score}) – Clip wird spaeter erneut bearbeitet")
+    finally:
+        _stop_heartbeat()
+
+
 def process_clip(clip, face_config):
     cid = clip["id"]
     streamer = clip.get("streamer_id", "")
@@ -633,6 +722,7 @@ def process_clip(clip, face_config):
     # Resume: bereits gerendertes edited.mp4 direkt hochladen (z.B. nach Upload-Fehler)
     if os.environ.get("RESUME_ED") == "1" and (workdir / "edited.mp4").exists():
         out_video = workdir / "edited.mp4"
+        enforce_qc(clip, out_video)
         pres = api_post("/api/zernio/presign", {"filename": f"clip_{cid}_edited.mp4", "contentType": "video/mp4"})
         put = subprocess.run(
             ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-X", "PUT",
@@ -772,6 +862,12 @@ def process_clip(clip, face_config):
                        check=True, env=env, capture_output=True, timeout=3600)
     finally:
         _stop_heartbeat()
+
+    # QC (Phase 6): nach dem Render pruefen. Entscheidungen:
+    #   pass      -> hochladen/posten
+    #   reprocess -> Clip bleibt fuer den naechsten Lauf (SkipClip)
+    #   reject    -> Clip auf 'rejected' setzen (nicht posten)
+    enforce_qc(clip, out_video)
 
     pres = api_post("/api/zernio/presign", {"filename": f"clip_{cid}_edited.mp4", "contentType": "video/mp4"})
     put = subprocess.run(

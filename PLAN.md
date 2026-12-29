@@ -73,7 +73,7 @@ Aktuelle Phase: **Phase 2 – Streamer-Monitoring** (Phase 0 und 1 abgeschlossen
 - [x] `qcDecision()`: pass / reprocess / reject
 - [x] `/api/qc` Endpunkt (POST)
 - [x] 9 QC-Tests
-- [ ] Fehlerbehandlung (erneut verarbeiten oder aussortieren) – folgt in Phase 7 (Publishing Queue)
+- [x] Fehlerbehandlung (erneut verarbeiten oder aussortieren) – QC nach Render via /api/qc; reject → Status 'rejected', reprocess → SkipClip bis 3 Versuche (dann 'rejected'); MAX_DURATION-Filter (45s) in select_clips
 
 ## Phase 7 – Zernio
 - [x] `zernio.js`: Presign, Upload-File, Create Post, Get Post, requireTiktokConsent (keine hardcodierten Zustimmungen)
