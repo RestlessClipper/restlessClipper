@@ -116,6 +116,15 @@ def select_clips():
                 time.sleep(1)
         for c in clips:
             pool[c["id"]] = c
+    # Rechte: Streamer ohne publishing_allowed koennen nicht gepostet werden ->
+    # gar nicht erst bearbeiten, sondern direkt den naechsten Clip nehmen.
+    rights = {}
+    try:
+        for s in api_get("/api/streamers").get("streamers", []):
+            rights[s.get("id")] = s.get("rights_status") == "publishing_allowed"
+    except Exception as e:
+        print(f"  Rechte-Check fehlgeschlagen ({e}) -> kein Filter", flush=True)
+
     now = datetime.now(timezone.utc)
     picked = []
     for c in pool.values():
@@ -125,6 +134,9 @@ def select_clips():
             continue
         if "edited" in (c.get("storage_key") or ""):
             continue  # schon editiert
+        if rights and not rights.get(c.get("streamer_id"), True):
+            print(f"  Clip {c.get('id')} uebersprungen: {c.get('streamer_id')} hat kein publishing_allowed", flush=True)
+            continue
         created = parse_created(c.get("created_at", ""))
         if created and now - created > timedelta(hours=MAX_AGE_HOURS):
             continue
@@ -133,8 +145,8 @@ def select_clips():
         picked.append(c)
     picked.sort(key=lambda c: c.get("created_at", ""), reverse=True)
     # Mehr Kandidaten als das Limit: Uebersprungene (z.B. kein Split-Layout
-    # trotz Kategorie) sollen die Tages-Slots nicht verbrennen.
-    return picked[:LIMIT * 4]
+    # trotz Kategorie, QC-Fehler) sollen die Tages-Slots nicht verbrennen.
+    return picked[:max(4, LIMIT * 6)]
 
 
 def compute_crops(face_box, face_h):
@@ -647,10 +659,13 @@ def _publish_tiktok(cid, streamer, game, headline=None):
     Ohne diesen Schritt bleibt der Clip nur 'ready' (in Zernio gespeichert) und
     wird nie auf TikTok veroeffentlicht.
     Env: TIKTOK_PUBLISH=0 deaktiviert das automatische Posten.
+    Rueckgabe: True wenn der Publish-Job angelegt wurde (oder Posten deaktiviert),
+    False wenn der Worker abgelehnt hat (z.B. fehlende Rechte) -> Aufrufer soll
+    einen anderen Clip nehmen.
     """
     if os.environ.get("TIKTOK_PUBLISH", "1") == "0":
         print("  TikTok-Publish deaktiviert (TIKTOK_PUBLISH=0)")
-        return
+        return True
 
     # Caption + Hashtags ueber den Caption-Builder des Workers (LLM + Fallback-Regeln)
     try:
@@ -690,16 +705,22 @@ def _publish_tiktok(cid, streamer, game, headline=None):
             "hashtags": hashtags,
             "tiktok_settings": tiktok_settings,
         })
-        print(f"  Publish-Job: {pub}", flush=True)
     except Exception as e:
-        # z.B. Job existiert schon (Idempotenz) -> Queue trotzdem anstossen
         print(f"  Publish-Job nicht angelegt ({e})", flush=True)
+        return False
+
+    if isinstance(pub, dict) and pub.get("error"):
+        # z.B. 403 publishing not allowed (fehlende Rechte) -> Clip nicht postbar
+        print(f"  Publish-Job abgelehnt: {pub.get('error')}", flush=True)
+        return False
+    print(f"  Publish-Job: {pub}", flush=True)
 
     try:
         res = api_post("/api/publish/process", {"limit": 5})
         print(f"  Publish-Queue: {res}", flush=True)
     except Exception as e:
         print(f"  Publish-Queue fehlgeschlagen: {e}", flush=True)
+    return True
 
 
 def _ffprobe_probe(video_path):
@@ -810,7 +831,8 @@ def process_clip(clip, face_config):
             raise RuntimeError(f"Upload PUT fehlgeschlagen (code={put.stdout.strip()}, err={put.stderr[-200:]})")
         api_patch(f"/api/clips/{cid}", {"storage_key": pres["publicUrl"], "status": "published"})
         print(f"  FERTIG (Resume) Clip {cid}: {pres['publicUrl']}")
-        _publish_tiktok(cid, streamer, game)
+        if not _publish_tiktok(cid, streamer, game):
+            raise SkipClip("Publish-Job abgelehnt -> naechster Clip")
         return True
 
     src = workdir / "src.mp4"
@@ -966,7 +988,8 @@ def process_clip(clip, face_config):
         raise RuntimeError(f"Upload PUT fehlgeschlagen (code={code}, err={put.stderr[-200:]})")
     api_patch(f"/api/clips/{cid}", {"storage_key": pres["publicUrl"], "status": "published"})
     print(f"  FERTIG Clip {cid}: {pres['publicUrl']}")
-    _publish_tiktok(cid, streamer, game, headline)
+    if not _publish_tiktok(cid, streamer, game, headline):
+        raise SkipClip("Publish-Job abgelehnt -> naechster Clip")
     return True
 
 
