@@ -434,6 +434,29 @@ async function detectHype(env) {
 }
 
 // ---------------------------------------------------------------------------
+// Aufraeumen: alte Chat-Nachrichten loeschen
+// Die Hype-Erkennung braucht nur das 60s-Fenster; alte Zeilen blaehen die
+// Tabelle auf und kosten bei Scans D1-Lesekontingent (Free-Tier-Limit).
+// ---------------------------------------------------------------------------
+const CHAT_RETENTION_DAYS = 2;
+const CHAT_DELETE_BATCH = 5000;
+
+async function cleanupOldChat(env) {
+  let days = Number(env.CHAT_RETENTION_DAYS || 0);
+  if (!(days > 0)) days = CHAT_RETENTION_DAYS;
+  const cutoff = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+  // In Bloecken loeschen (Write-Limit schonen); Cron laeuft oft genug, um Rest abzubauen
+  const res = await run(
+    env,
+    `DELETE FROM chat_messages WHERE id IN (
+       SELECT id FROM chat_messages WHERE ts < ? LIMIT ?
+     )`,
+    [cutoff, CHAT_DELETE_BATCH]
+  );
+  return res?.meta?.changes ?? 0;
+}
+
+// ---------------------------------------------------------------------------
 // Cron: alle 5 Minuten → Streamer-Status prüfen (Phase 2)
 // ---------------------------------------------------------------------------
 async function handleCron(scheduled, env, ctx) {
@@ -454,9 +477,15 @@ async function handleCron(scheduled, env, ctx) {
     const clipReg = await fetchAndRegisterClips(env);
     await log(env, 'info', 'cron', `Twitch-Clips: ${clipReg.registered} neue von ${clipReg.clips}`, JSON.stringify(clipReg));
 
+    // 4) Alte Chat-Nachrichten loeschen (D1-Lesekontingent schonen)
+    const chatDeleted = await cleanupOldChat(env);
+    if (chatDeleted > 0) {
+      await log(env, 'info', 'cron', `Chat-Aufraeumen: ${chatDeleted} alte Nachrichten geloescht`);
+    }
+
     await run(env, `UPDATE processing_jobs SET status='done', finished_at=datetime('now')
                      WHERE job_type='monitor' AND status='running' ORDER BY id DESC LIMIT 1`);
-    return json({ ok: true, message: 'cron checked', ...status, ...hype, clips: clipReg });
+    return json({ ok: true, message: 'cron checked', ...status, ...hype, clips: clipReg, chat_deleted: chatDeleted });
   } catch (e) {
     await log(env, 'error', 'cron', e.message);
     return err(e.message, 500);
