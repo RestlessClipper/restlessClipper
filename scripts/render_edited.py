@@ -53,37 +53,48 @@ if not blank_path.exists():
 # sonst beginnt die ffconcat-Timeline mit 30s headline.png und alle Captions verschieben sich.
 entries = [e for e in sorted(manifest, key=lambda e: float(e["start"]))
            if not e.get("headline") and e.get("png") != "headline.png"]
-lines = ["ffconcat version 1.0"]
-t = 0.0
-for e in entries:
-    start = float(e["start"])
-    end = float(e["end"])
-    if end >= 9000:  # Headline: bis video-Ende
-        end = duration
-    if start > t + 0.01:
-        lines.append(f"file '{blank_path.name}'")
-        lines.append(f"duration {start - t:.3f}")
-    if start < duration:
-        d = max(0.04, min(end, duration) - start)
-        lines.append(f"file '{e['png']}'")
-        lines.append(f"duration {d:.3f}")
-        t = min(end, duration)
-if t < duration - 0.01:
-    lines.append(f"file '{blank_path.name}'")
-    lines.append(f"duration {duration - t:.3f}")
-# Concat-Quirk: letzte Datei nochmal auflisten (ihre duration wird sonst ignoriert)
-last_png = entries[-1]["png"] if entries else blank_path.name
-lines.append(f"file '{last_png}'")
+has_captions = len(entries) > 0
 list_path = CAP_DIR / "captions.ffconcat"
-list_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+if has_captions:
+    lines = ["ffconcat version 1.0"]
+    t = 0.0
+    for e in entries:
+        start = float(e["start"])
+        end = float(e["end"])
+        if end >= 9000:  # Headline: bis video-Ende
+            end = duration
+        if start > t + 0.01:
+            lines.append(f"file '{blank_path.name}'")
+            lines.append(f"duration {start - t:.3f}")
+        if start < duration:
+            d = max(0.04, min(end, duration) - start)
+            lines.append(f"file '{e['png']}'")
+            lines.append(f"duration {d:.3f}")
+            t = min(end, duration)
+    if t < duration - 0.01:
+        lines.append(f"file '{blank_path.name}'")
+        lines.append(f"duration {duration - t:.3f}")
+    # Concat-Quirk: letzte Datei nochmal auflisten (ihre duration wird sonst ignoriert)
+    lines.append(f"file '{entries[-1]['png']}'")
+    list_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 headline_png = CAP_DIR / "headline.png"
 
 # --- ffmpeg Kommando ---
-cmd = ["ffmpeg", "-y", "-ss", str(OFFSET), "-i", SOURCE,
-       "-f", "concat", "-safe", "0", "-i", str(list_path)]
+# Ohne Caption-Eintraege (z.B. Quelle hat schon Untertitel) wird die
+# Caption-Ebene komplett weggelassen; Input-Indizes haengen davon ab.
+cmd = ["ffmpeg", "-y", "-ss", str(OFFSET), "-i", SOURCE]
+next_in = 1
+cap_in = None
+if has_captions:
+    cmd += ["-f", "concat", "-safe", "0", "-i", str(list_path)]
+    cap_in = next_in
+    next_in += 1
+head_in = None
 if headline_png.exists():
     cmd += ["-i", str(headline_png)]
+    head_in = next_in
+    next_in += 1
 
 fade_v = f"fps=30,fade=t=in:st=0:d=0.3,fade=t=out:st={fade_out:.2f}:d=0.4"
 
@@ -125,11 +136,13 @@ else:
         )
 
 # Eine einzige Caption-Ebene (concat-Timeline) ueber das Split-Layout legen
-graph += f";[1:v]fps=30,format=rgba[capstream];[v0][capstream]overlay=0:0[vg]"
-cur = "vg"
+cur = "v0"
+if cap_in is not None:
+    graph += f";[{cap_in}:v]fps=30,format=rgba[capstream];[{cur}][capstream]overlay=0:0[vg]"
+    cur = "vg"
 # Headline-Box obenauf (immer sichtbar, entspricht Original mit enable='between(t,0,9999)')
-if headline_png.exists():
-    graph += f";[vg][2:v]overlay=0:0[vg]"
+if head_in is not None:
+    graph += f";[{cur}][{head_in}:v]overlay=0:0[vg]"
     cur = "vg"
 
 graph += f";[0:a]loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.3,afade=t=out:st={fade_out:.2f}:d=0.4[a]"

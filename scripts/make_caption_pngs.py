@@ -15,6 +15,8 @@ Env:
   HEADLINE     Zusammenfassungs-Text fuer die Box (\\n = Zeilenumbruch), optional
   FONT_SIZE    Caption-Groesse, Default 48
   HEADLINE_SIZE Default 54
+  SKIP_CAPTIONS 1 = keine Wort-Captions rendern (nur Headline); fuer Quellen,
+                die bereits eingebrannte Untertitel haben (keine Doppel-Captions)
 """
 import json
 import re
@@ -62,22 +64,25 @@ for seg in data.get("segments", []):
         if text and end > 0:
             words.append({"start": max(0.0, start), "end": end, "word": text})
 
+SKIP_CAPTIONS = os.environ.get("SKIP_CAPTIONS", "0") == "1"
+
 # Fragmente wie in den Referenzen: kurze Zeilen (~max. 620px), Bruch bei Pause oder Ueberlaenge
 measurer0 = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
 space_w0 = measurer0.textlength(" ", font=font)
 chunks = []
-for w in words:
-    cur = chunks[-1] if chunks else None
-    gap = w["start"] - cur[-1]["end"] if cur else 0
-    dur = w["start"] - cur[0]["start"] if cur else 0
-    width_next = 0
-    if cur:
-        width_next = sum(measurer0.textlength(x["word"], font=font) for x in cur) \
-            + space_w0 * len(cur) + measurer0.textlength(w["word"], font=font)
-    if not cur or len(cur) >= 6 or gap > 0.35 or (len(cur) >= 4 and gap > 0.05) or dur > 2.2 or width_next > 620:
-        chunks.append([w])
-    else:
-        cur.append(w)
+if not SKIP_CAPTIONS:
+    for w in words:
+        cur = chunks[-1] if chunks else None
+        gap = w["start"] - cur[-1]["end"] if cur else 0
+        dur = w["start"] - cur[0]["start"] if cur else 0
+        width_next = 0
+        if cur:
+            width_next = sum(measurer0.textlength(x["word"], font=font) for x in cur) \
+                + space_w0 * len(cur) + measurer0.textlength(w["word"], font=font)
+        if not cur or len(cur) >= 6 or gap > 0.35 or (len(cur) >= 4 and gap > 0.05) or dur > 2.2 or width_next > 620:
+            chunks.append([w])
+        else:
+            cur.append(w)
 
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 manifest = []

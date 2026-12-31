@@ -378,14 +378,92 @@ def _filter_speech_segments(data):
 
 
 def wrap_two_lines(text, max_chars=28):
-    """Headline einzeilig halten wie in der Referenz (kurz, ~max. 7 Woerter)."""
+    """Headline auf max. zwei Zeilen umbrechen (nie mitten im Satz abschneiden).
+
+    Die Headline-Box in make_caption_pngs unterstuetzt Zeilenumbrueche (\\n).
+    Frueheres Verhalten: hinter max_chars abgeschnitten -> unvollstaendige Headline.
+    """
     words = text.split()
-    line = ""
+    if not words:
+        return ""
+    lines, cur = [], ""
     for w in words:
-        if line and len(line) + 1 + len(w) > max_chars:
-            break
-        line = f"{line} {w}".strip()
-    return line or text.strip()
+        cand = f"{cur} {w}".strip()
+        if cur and len(cand) > max_chars:
+            lines.append(cur)
+            if len(lines) >= 2:
+                cur = ""
+                break
+            cur = w
+        else:
+            cur = cand
+    if cur and len(lines) < 2:
+        lines.append(cur)
+    return "\n".join(lines[:2])
+
+
+def detect_burned_captions(video, samples=10):
+    """Erkennt eingebrannte Untertitel im Quellvideo (z.B. Live-Caption-Overlay
+    des Streamers). In dem Fall wuerden unsere eigenen Captions doppelt liegen.
+
+    Samplet Frames, schaut in den unteren Bildstreifen (dort liegen Untertitel)
+    und zaehlt helle, dunkel umrandete Textpixel sowie lila Hintergrund-Boxen
+    (Stil der Caption-Overlays). True, wenn die Mehrheit der Frames anschlaegt.
+    """
+    import io
+
+    try:
+        import numpy as np
+        from PIL import Image
+    except ImportError:
+        return False
+
+    try:
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "csv=p=0", str(video)],
+            capture_output=True, encoding="utf-8", errors="replace", timeout=60,
+        )
+        duration = float(probe.stdout.strip())
+    except Exception:
+        duration = 30.0
+    if duration <= 0:
+        duration = 30.0
+
+    hits = checked = 0
+    for i in range(samples):
+        t = duration * (i + 0.5) / samples
+        res = subprocess.run(
+            ["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", str(video),
+             "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+            capture_output=True, timeout=60,
+        )
+        if not res.stdout:
+            continue
+        try:
+            img = Image.open(io.BytesIO(res.stdout)).convert("RGB")
+        except Exception:
+            continue
+        a = np.asarray(img).astype(int)
+        h, w = a.shape[:2]
+        band = a[int(h * 0.80):int(h * 0.99), int(w * 0.15):int(w * 0.85)]
+        if band.size == 0:
+            continue
+        white = band.min(axis=2) > 210
+        dark = band.max(axis=2) < 60
+        dark_near = dark.copy()
+        for dy in range(-2, 3):          # 5x5-Dilation der dunklen Kontur
+            for dx in range(-2, 3):
+                if dy or dx:
+                    dark_near |= np.roll(np.roll(dark, dy, axis=0), dx, axis=1)
+        outlined = white & dark_near
+        purple = ((np.abs(band[..., 0] - 168) < 45) & (np.abs(band[..., 1] - 85) < 45)
+                  & (np.abs(band[..., 2] - 247) < 45))
+        area = band.shape[0] * band.shape[1]
+        checked += 1
+        if (outlined.sum() / area) > 0.005 or (purple.sum() / area) > 0.002:
+            hits += 1
+    return checked > 0 and hits >= max(3, checked // 3)
 
 
 HEADLINE_SYSTEM = (
@@ -585,13 +663,15 @@ def _publish_tiktok(cid, streamer, game, headline=None):
         # sie beschreibt nichts ueber den Clip-Inhalt. Stattdessen Worker-Caption,
         # dann neutraler ehrlicher Text.
         generic = f"{streamer} im Fokus"
-        use_headline = headline if (headline and headline.strip() != generic) else None
+        hl = (headline or "").replace("\n", " ").strip()
+        use_headline = hl if (hl and hl != generic) else None
         caption = use_headline or (cap or {}).get("caption") or f"Moment aus dem Stream von {streamer}"
         hashtags = (cap or {}).get("hashtags") or []
     except Exception as e:
         print(f"  Caption-Generate fehlgeschlagen ({e}) -> Fallback auf Regeln/Headline", flush=True)
         generic = f"{streamer} im Fokus"
-        use_headline = headline if (headline and headline.strip() != generic) else None
+        hl = (headline or "").replace("\n", " ").strip()
+        use_headline = hl if (hl and hl != generic) else None
         caption = use_headline or f"Moment aus dem Stream von {streamer}"
         hashtags = []
 
@@ -818,6 +898,13 @@ def process_clip(clip, face_config):
             if not head_y:
                 head_y = str(face_h + 160) # Headline unter der Caption
 
+    # Manche Streamer haben bereits Live-Untertitel im Stream (eingebrannt im
+    # Quellvideo). Dann wuerden unsere Captions doppelt erscheinen -> eigene
+    # Caption-Ebene ueberspringen (Headline bleibt).
+    src_has_captions = detect_burned_captions(src)
+    if src_has_captions:
+        print("  Quellvideo enthaelt bereits Untertitel -> eigene Captions werden uebersprungen", flush=True)
+
     _heartbeat("Transkription (Whisper) laeuft")
     try:
         transcript_path = transcribe(src, workdir, streamer, game)
@@ -840,6 +927,8 @@ def process_clip(clip, face_config):
         env_make = dict(os.environ,
                        TRANSCRIPT=str(transcript_path), OUT_DIR=str(caps_dir), FONT=str(FONT_PATH),
                        OFFSET_SEC=str(offset), HEADLINE=headline, CAP_Y=cap_y, HEADLINE_Y=head_y)
+        if src_has_captions:
+            env_make["SKIP_CAPTIONS"] = "1"
         subprocess.run([sys.executable, str(ROOT / "scripts" / "make_caption_pngs.py")],
                        check=True, env=env_make, capture_output=True, timeout=600)
     finally:
