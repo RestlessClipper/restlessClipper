@@ -1,8 +1,9 @@
 name: Chat Collector
 
 on:
-  schedule:
-    - cron: '*/5 * * * *'  # alle 5 Minuten
+  # Chats aktuell ohne Funktion -> Collector-Cron deaktiviert (spart D1-Writes/Reads).
+  # schedule:
+  #   - cron: '*/5 * * * *'  # alle 5 Minuten
   workflow_dispatch:
 
 jobs:

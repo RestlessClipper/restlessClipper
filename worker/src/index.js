@@ -470,8 +470,13 @@ async function handleCron(scheduled, env, ctx) {
     await log(env, 'info', 'cron', `Streamer-Check: live=${status.live}, neu=${status.started}, beendet=${status.ended}`);
 
     // 2) Hype-Erkennung auf allen offenen Sessions
-    const hype = await detectHype(env);
-    await log(env, 'info', 'cron', `Hype-Erkennung: ${hype.detected} Events`, JSON.stringify(hype.events));
+    //    Deaktiviert: Chats haben aktuell keine Funktion -> keine Chat-Reads sparen.
+    //    Wieder an: env CHAT_HYPE_ENABLED=1 setzen.
+    let hype = { detected: 0, events: [] };
+    if (env.CHAT_HYPE_ENABLED === '1') {
+      hype = await detectHype(env);
+      await log(env, 'info', 'cron', `Hype-Erkennung: ${hype.detected} Events`, JSON.stringify(hype.events));
+    }
 
     // 3) Bestehende Twitch-Clips als Quellen abholen und als Clips registrieren
     const clipReg = await fetchAndRegisterClips(env);
@@ -560,8 +565,11 @@ export default {
       if (path === '/api/cron' && (method === 'POST' || method === 'GET')) {
         const status = await syncStreamStatuses(env);
         await log(env, 'info', 'cron', `Streamer-Check: live=${status.live}, neu=${status.started}, beendet=${status.ended}, GTA=${status.gta}`);
-        const hype = await detectHype(env);
-        await log(env, 'info', 'cron', `Hype-Erkennung: ${hype.detected} Events`, JSON.stringify(hype.events));
+        let hype = { detected: 0, events: [] };
+        if (env.CHAT_HYPE_ENABLED === '1') {
+          hype = await detectHype(env);
+          await log(env, 'info', 'cron', `Hype-Erkennung: ${hype.detected} Events`, JSON.stringify(hype.events));
+        }
         return json({ ok: true, ...status, ...hype });
       }
 
